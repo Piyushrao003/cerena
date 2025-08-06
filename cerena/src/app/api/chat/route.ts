@@ -4,8 +4,6 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextRequest, NextResponse } from "next/server";
 
 // Initialize the Google Generative AI client
-// Ensure GEMINI_API_KEY is set in your .env.local file for local development
-// and in Vercel project's Environment Variables for deployment.
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 const masterPrompt = `
