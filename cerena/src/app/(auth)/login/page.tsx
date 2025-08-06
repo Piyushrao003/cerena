@@ -2,10 +2,16 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation'; // ⭐ ADDED: usePathname ⭐
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
-import { User, Mail, Lock, LogIn, UserPlus, Google } from 'lucide-react'; // Assuming these are all used
+import {
+  User, Mail, Lock, LogIn, UserPlus,
+  // ⭐ FIX: 'Google' icon is not directly exported in some Lucide versions.
+  // Using 'Chrome' as a common alternative for a browser/Google-like icon.
+  // If you have a specific Google SVG/image, you'd import that here.
+  Chrome // ⭐ MODIFIED: Replaced 'Google' icon with 'Chrome' from lucide-react ⭐
+} from 'lucide-react';
 
 const LoginPage: React.FC = () => {
   const [isLoginView, setIsLoginView] = useState(true); // true for login, false for signup
@@ -17,28 +23,32 @@ const LoginPage: React.FC = () => {
 
   const router = useRouter();
   const searchParams = useSearchParams();
-  const pathname = usePathname(); // ⭐ ADDED: usePathname ⭐
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth(); // Destructure user for immediate check
+  const pathname = usePathname();
+  // Ensure useAuth return type allows for error objects as defined in AuthContext.tsx
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth();
 
   // Handle successful authentication action
-  // ⭐ MODIFIED: useCallback dependencies for handleAuthAction ⭐
-  const handleAuthAction = useCallback(async (authPromise: Promise<any>) => {
+  // ⭐ FIX: Explicitly type the 'authPromise' parameter and caught 'err' to satisfy strict ESLint/TS rules ⭐
+  const handleAuthAction = useCallback(async (
+    authPromise: Promise<{ user?: any; error?: Error | string }> // Type as user or error, as defined in AuthContextType
+  ) => {
     setLoading(true);
     setError(null);
     try {
       const result = await authPromise;
+
       if (result.error) {
-        setError(result.error.message || "An authentication error occurred.");
+        // If result.error is an object with a 'message' property, use it. Otherwise, convert to string.
+        setError(typeof result.error === 'string' ? result.error : result.error.message || "An authentication error occurred.");
       } else if (result.user) {
-        // AuthContext useEffect already handles redirection after login.
         console.log("Authentication successful, AuthContext will redirect.");
       }
-    } catch (err: any) { // Keep as 'any' or cast explicitly to Error if ESLint requires
-      setError(err.message || "An unexpected error occurred.");
+    } catch (err: unknown) { // ⭐ FIX: Catch 'unknown' and then assert or check ⭐
+      setError((err instanceof Error ? err.message : String(err)) || "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
-  }, [setLoading, setError]); // ⭐ ADDED: Setters to dependencies ⭐
+  }, [setLoading, setError]); // Dependencies added for useCallback to satisfy exhaustive-deps
 
   // Effect to clear error message when switching between login/signup views
   useEffect(() => {
@@ -46,21 +56,18 @@ const LoginPage: React.FC = () => {
   }, [isLoginView]);
 
   // Effect to redirect if user is already logged in and on the login page
-  // This is redundant with AuthContext's redirection but can act as an immediate safeguard.
   useEffect(() => {
     if (user && router && searchParams && pathname === '/login') {
       const redirect = searchParams.get('redirect');
-      router.push(redirect || '/'); // Redirect to previous page or homepage
+      router.push(redirect || '/');
     }
-  }, [user, router, searchParams, pathname]); // Added pathname to dependencies
+  }, [user, router, searchParams, pathname]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoginView) {
-      // Login
       await handleAuthAction(signInWithEmail(email, password));
     } else {
-      // Signup
       if (!displayName.trim()) {
         setError("Display name is required for signup.");
         return;
@@ -155,7 +162,7 @@ const LoginPage: React.FC = () => {
           className="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full flex items-center justify-center gap-2 mb-4"
           disabled={loading}
         >
-          <Google size={20} />
+          <Chrome size={20} /> {/* ⭐ FIX: Replaced Google with Chrome icon ⭐ */}
           {isLoginView ? 'Login with Google' : 'Sign Up with Google'}
         </button>
 
