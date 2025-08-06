@@ -428,7 +428,17 @@ const ProfilePage: React.FC = () => {
   }, [authUser, authLoading]); // Dependencies
 
   // Enhanced recent chats data
-  const [recentChats, setRecentChats] = useState<any[]>([]); // Will store fetched sessions
+  // Add this interface at the top with others
+interface RecentChatSession {
+  id: string;
+  title: string;
+  date: string;
+  subject: string;
+  progress: number;
+  difficulty: string;
+}
+// Then:
+const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corrected// Will store fetched sessions
   useEffect(() => {
     if (!authUser || authLoading) return;
 
@@ -1575,5 +1585,6 @@ const ProfilePage: React.FC = () => {
     </div>
   );
 };
+
 
 export default ProfilePage;
