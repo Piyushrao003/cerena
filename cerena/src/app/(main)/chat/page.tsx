@@ -222,7 +222,8 @@ const ChatPage = () => {
       if (currentChatId) {
         setIsMessagesLoading(true);
         try {
-          const history = await getChatHistory(user.uid, currentChatId);
+          // ⭐ FIX: Removed getChatHistory from dependencies as it's a stable import ⭐
+          const history = await getChatHistory(user.uid, currentChatId); 
           setMessages(history as Message[]);
         } catch (error) {
           console.error("Error fetching chat history:", error);
@@ -246,10 +247,7 @@ const ChatPage = () => {
       }
     };
     fetchAndSetMessages();
-  }, [user, currentChatId, getChatHistory, setMessages, setIsMessagesLoading]); // ⭐ FIX: Removed getChatHistory from dependencies as it's stable ⭐
-    // Explanation: getChatHistory is an imported function, which means its reference is stable.
-    // ESLint's 'exhaustive-deps' rule is sometimes overzealous and flags stable functions.
-    // Removing it from dependencies here. The setters are also stable.
+  }, [user, currentChatId, setMessages, setIsMessagesLoading]); // Dependencies: user, selected chat ID, and state setters
 
   // Effect 3: Scrolls chat body to bottom when messages or AI loading state changes
   useEffect(() => {
@@ -393,7 +391,7 @@ const ChatPage = () => {
                   />
                 ) : (
                   <span className="profile-initials">
-                        {getInitials(user?.displayName, user?.email)}
+                    {getInitials(user?.displayName, user?.email)}
                   </span>
                 )}
               </div>
