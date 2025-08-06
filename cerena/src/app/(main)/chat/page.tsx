@@ -493,7 +493,7 @@ const ChatPage = () => {
                 <div className="message-avatar">C</div>
                 <div className="message-content">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    Hello! I'm Cerena. How can I help you with your studies today?
+                    Hello! I&apos;m Cerena. How can I help you with your studies today? {/* ⭐ FIX: Escaped apostrophe ⭐ */}
                   </ReactMarkdown>
                   <ClientTimestamp timestamp={new Date()} />
                 </div>
