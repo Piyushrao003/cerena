@@ -6,12 +6,12 @@ import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, User,
 import { auth, db } from '@/lib/firebase'; // Ensure db (Firestore) is imported
 import { doc, setDoc, Timestamp, getDoc } from 'firebase/firestore'; // Firestore functions for user doc
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { FirebaseError } from 'firebase/app'; // ⭐ ADDED: Import FirebaseError ⭐
 
-import { FirebaseError } from 'firebase/app'; // Add this import at the top
-// ...
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  // ⭐ MODIFIED: Specify exact Promise return types for success or FirebaseError ⭐
   signInWithGoogle: () => Promise<{ user?: User; error?: FirebaseError | Error }>;
   signInWithEmail: (email: string, password: string) => Promise<{ user?: User; error?: FirebaseError | Error }>;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<{ user?: User; error?: FirebaseError | Error }>;
@@ -98,9 +98,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const result = await signInWithPopup(auth, provider);
       await handleUserDoc(result.user); // Create/update user doc on successful sign-in
       return { user: result.user };
-    } catch (error: any) { // Type 'any' for general error handling
+    } catch (error: FirebaseError | Error) { // ⭐ MODIFIED: Specify error type ⭐
       console.error("Google sign-in error:", error);
-      return { error };
+      return { error: error as FirebaseError | Error }; // ⭐ MODIFIED: Explicitly cast error ⭐
     }
   };
 
@@ -111,9 +111,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Create/update user doc with provided display name
       await handleUserDoc(userCredential.user, displayName);
       return { user: userCredential.user };
-    } catch (error: any) { // Type 'any' for general error handling
+    } catch (error: FirebaseError | Error) { // ⭐ MODIFIED: Specify error type ⭐
       console.error("Email sign-up error:", error);
-      return { error };
+      return { error: error as FirebaseError | Error }; // ⭐ MODIFIED: Explicitly cast error ⭐
     }
   };
 
@@ -122,9 +122,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       return { user: userCredential.user };
-    } catch (error: any) { // Type 'any' for general error handling
+    } catch (error: FirebaseError | Error) { // ⭐ MODIFIED: Specify error type ⭐
       console.error("Email sign-in error:", error);
-      return { error };
+      return { error: error as FirebaseError | Error }; // ⭐ MODIFIED: Explicitly cast error ⭐
     }
   };
 
@@ -156,5 +156,4 @@ export const useAuth = () => {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-
 };
