@@ -1,9 +1,10 @@
+// src/app/(main)/quiz/page.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react"; // ⭐ ADDED: useMemo ⭐
 import { useAuth } from "@/context/AuthContext";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "next/link"; // For profile dropdown links
+import { useRouter } from "next/navigation"; // For redirection
 import {
   Upload,
   Brain,
@@ -15,16 +16,17 @@ import {
   XCircle,
   FileText,
   Zap,
-  User,
-  LogOut,
-  Settings,
-  ChevronDown,
+  User, // For profile dropdown
+  LogOut, // For profile dropdown
+  Settings, // For profile dropdown
+  ChevronDown, // For profile dropdown
   ChevronRight,
   Lightbulb,
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
 import "@/styles/quiz.css";
+import Image from 'next/image'; // ⭐ ADDED: Import Image for optimization ⭐
 
 // TypeScript interfaces
 interface Question {
@@ -39,16 +41,18 @@ interface UserAnswers {
   [key: number]: string;
 }
 
-type ViewType = "form" | "quiz" | "results";
+type ViewType = "form" | "loading" | "quiz" | "results"; // Added 'loading' view
 
 const QuizPage: React.FC = () => {
   const { user, logout } = useAuth();
-  const router = useRouter();
+  const router = useRouter(); // Initialize useRouter
+
   // State management
   const [currentView, setCurrentView] = useState<ViewType>("form");
-  const [loading, setLoading] = useState<boolean>(false);
-  const [loadingProgress, setLoadingProgress] = useState<number>(0);
-  const [loadingMessage, setLoadingMessage] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(false); // Overall loading state for API calls
+  const [loadingProgress, setLoadingProgress] = useState<number>(0); // For progress bar
+  const [loadingMessage, setLoadingMessage] = useState<string>(""); // For dynamic loading messages
+
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [userAnswers, setUserAnswers] = useState<UserAnswers>({});
   const [selectedAnswer, setSelectedAnswer] = useState<string>("");
@@ -63,27 +67,30 @@ const QuizPage: React.FC = () => {
   const [showProfileDropdown, setShowProfileDropdown] =
     useState<boolean>(false);
 
+  // Form input states
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [topicSelection, setTopicSelection] = useState<string>("");
   const [formError, setFormError] = useState<string>("");
-  const [classLevel, setClassLevel] = useState<string>("");
-  const [difficulty, setDifficulty] = useState<string>("");
-  const [numQuestions, setNumQuestions] = useState<number>(5);
+  const [classLevel, setClassLevel] = useState<string>("HIGH_SCHOOL"); // Default value
+  const [difficulty, setDifficulty] = useState<string>("MEDIUM"); // Default value
+  const [numQuestions, setNumQuestions] = useState<number>(5); // Default number of questions
 
-  // Loading messages
-  const loadingMessages: string[] = [
+  // Loading messages for the progress bar (wrapped in useMemo for stability)
+  const loadingMessages: string[] = useMemo(() => [ // ⭐ MODIFIED: Wrapped in useMemo ⭐
     "Analyzing your content...",
     "Understanding key concepts...",
     "Generating intelligent questions...",
     "Crafting answer options...",
     "Adding explanations...",
     "Finalizing your personalized quiz...",
-  ];
+  ], []); // Empty dependency array means it's created once
 
-  // Sample questions data
+  // Quiz questions data (state will hold fetched questions)
   const [questions, setQuestions] = useState<Question[]>([]);
 
-  // Timer effect
+  // --- Effects ---
+
+  // Timer effect for quiz duration
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (timerActive) {
@@ -92,80 +99,113 @@ const QuizPage: React.FC = () => {
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [timerActive]);
+  }, [timerActive]); // Dependency on timerActive
 
-  // Loading progress effect
+  // Loading progress effect for quiz generation
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (loading) {
+      setLoadingProgress(0); // Reset progress on new load
+      setLoadingMessage(loadingMessages[0]); // Reset message
       interval = setInterval(() => {
         setLoadingProgress((prev) => {
-          const newProgress = prev + 1;
-          const messageIndex = Math.floor(newProgress / 17); // Change message every ~17%
-          if (messageIndex < loadingMessages.length) {
-            setLoadingMessage(loadingMessages[messageIndex]);
+          const newProgress = prev + 1; // Increment progress
+          const messageIndex = Math.floor(newProgress / (100 / loadingMessages.length)); // Calculate message index
+          if (messageIndex < loadingMessages.length && loadingMessages[messageIndex]) {
+            setLoadingMessage(loadingMessages[messageIndex]); // Update message
           }
           if (newProgress >= 100) {
             clearInterval(interval);
+            // After progress bar finishes, transition to quiz view
             setTimeout(() => {
-              setLoading(false);
-              setCurrentView("quiz");
-              setTimerActive(true);
-              setTimeElapsed(0);
-              setLoadingProgress(0);
-            }, 500);
+              setLoading(false); // Stop overall loading
+              setCurrentView("quiz"); // Switch to quiz view
+              setTimerActive(true); // Start quiz timer
+              setTimeElapsed(0); // Reset quiz time
+              setLoadingProgress(0); // Reset progress for next use
+            }, 500); // Small delay before transition
             return 100;
           }
           return newProgress;
         });
-      }, 40); // Smooth progress animation
+      }, 40); // Smooth progress animation interval
     }
     return () => clearInterval(interval);
-  }, [loading, loadingMessages]);
+  }, [loading, loadingMessages]); // Dependencies on loading state and memoized loadingMessages
 
-  // Utility functions
-  const formatTime = (seconds: number): string => {
+  // --- Utility Functions ---
+
+  // Formats time from seconds into MM:SS
+  const formatTime = useCallback((seconds: number): string => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs
-      .toString()
-      .padStart(2, "0")}`;
-  };
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }, []); // No dependencies for this pure function
 
-  const getScoreColor = (): string => {
-    const percentage = (score / questions.length) * 100;
+  // Determines score color for results view
+  const getScoreColor = useCallback((): string => {
+    const percentage = questions.length > 0 ? (score / questions.length) * 100 : 0;
     if (percentage >= 80) return "score-excellent";
     if (percentage >= 60) return "score-good";
     return "score-needs-improvement";
-  };
+  }, [score, questions.length]); // Dependencies on score and questions length
 
-  // Event handlers
+  // Helper for profile dropdown (closes on outside click)
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (showProfileDropdown && !target.closest(".profile-dropdown-container")) {
+        setShowProfileDropdown(false);
+      }
+    };
+    if (showProfileDropdown) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showProfileDropdown]);
+
+
+  // --- Event Handlers ---
+
+  // Handles generating a new quiz by sending data to the backend API
   const handleGenerateQuiz = async () => {
     // Validation: Either PDF file or topic selection must be provided
     if (!pdfFile && !topicSelection.trim()) {
       setFormError(
-        "Please either upload a PDF file or enter a topic selection"
+        "Please either upload a PDF file or enter a topic."
       );
       return;
     }
 
-    setFormError("");
-    setLoading(true);
-    setCurrentView("loading"); // Switch to your loading view
+    setFormError(""); // Clear any previous form errors
+    setLoading(true); // Start general loading
+    setCurrentView("loading"); // Switch to loading view to show animation
+
+    // Reset quiz states for a fresh start
+    setQuestions([]);
+    setFeedback('');
+    setShowExplanation(false);
+    setCurrentQuestionIndex(0);
+    setScore(0);
+    setSelectedAnswer(null); // Ensure selected answer is reset to null for quiz start
 
     try {
       const formData = new FormData();
       formData.append(
         "prompt",
-        topicSelection || `Create a quiz from the attached document.`
+        // Use topicSelection, or a default message if a file is uploaded
+        topicSelection.trim() || `Create a quiz from the attached document. Subject: ${classLevel}, Difficulty: ${difficulty}, Questions: ${numQuestions}`
       );
-      formData.append("mode", "quiz"); // This tells our API to use the "Quiz Master"
+      formData.append("mode", "quiz"); // Signals API for quiz generation
       if (pdfFile) {
         formData.append("file", pdfFile);
       }
+      // Pass quiz generation parameters to the backend
+      formData.append("classLevel", classLevel);
+      formData.append("difficulty", difficulty);
+      formData.append("numQuestions", numQuestions.toString());
 
-      const response = await fetch("/api/quiz", {
-        // We use our dedicated /api/quiz route
+      const response = await fetch("/api/quiz", { // Call your quiz API route
         method: "POST",
         body: formData,
       });
@@ -175,135 +215,138 @@ const QuizPage: React.FC = () => {
         throw new Error(errorData.error || "Failed to generate quiz.");
       }
 
-      // ... (rest of the handleGenerateQuiz function above this block)
-
       const data = await response.json();
-      const quizData = JSON.parse(data.quizData.text);
+      // The AI returns a JSON string, so it must be parsed.
+      // ⭐ MODIFIED: Explicitly type quizData after parsing to match expected structure ⭐
+      const quizData: { questions: Question[] } = JSON.parse(data.quizData.text);
 
-      // ⭐⭐⭐ CRITICAL CHANGE IN FRONTEND: Enforce numQuestions here ⭐⭐⭐
       if (quizData.questions && Array.isArray(quizData.questions) && quizData.questions.length > 0) {
         let generatedQuestions = quizData.questions;
 
-        // If the AI generated more questions than requested, truncate them
+        // CRITICAL: Enforce the requested number of questions on the frontend by slicing
         if (generatedQuestions.length > numQuestions) {
           generatedQuestions = generatedQuestions.slice(0, numQuestions);
           console.warn(`AI generated ${quizData.questions.length} questions, but truncated to ${numQuestions} as requested.`);
         } else if (generatedQuestions.length < numQuestions) {
-          // Optional: Handle case where AI generated fewer than requested
           console.warn(`AI generated only ${generatedQuestions.length} questions, which is less than the requested ${numQuestions}.`);
-          // You might set a formError here or display a message to the user if a minimum is required
         }
 
         setQuestions(
-          generatedQuestions.map((q: any, index: number) => ({
+          // Map to assign 1-based IDs for React keys and 1-based numbering in UI
+          generatedQuestions.map((q: Question, index: number) => ({ // ⭐ MODIFIED: Type 'q' as Question ⭐
             ...q,
             id: index + 1,
           }))
         );
-        setCurrentView("quiz");
-        setTimerActive(true);
-        setTimeElapsed(0);
+        // setCurrentView("quiz") and setTimerActive(true) are handled by the loadingProgress effect's setTimeout
       } else {
         throw new Error(
           "The AI didn't return questions in the correct format or returned an empty set."
         );
       }
-      // ⭐⭐⭐ END CRITICAL CHANGE ⭐⭐⭐
-
-    } catch (error) {
+    } catch (error: Error) { // Specify error type to avoid 'any' error
       console.error("Error generating quiz:", error);
       alert(`Failed to generate quiz: ${error.message}`);
-      setCurrentView("form");
+      setCurrentView("form"); // Revert to form view on error
+      setLoading(false); // Ensure loading is off
     } finally {
-      setLoading(false);
+      // The `setLoading(false)` and `setCurrentView("quiz")` are handled by `loadingProgress` effect's `setTimeout`
+      // This ensures the progress bar completes its animation.
+      setAiInput(''); // Clear AI input field
+      setUploadedFile(null); // Clear uploaded file
     }
   };
 
-// ... (rest of your QuizPage component)
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const file = e.target.files?.[0] || null;
-    setPdfFile(file);
-    if (formError) setFormError("");
-  };
-
-  const handleTopicChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    setTopicSelection(e.target.value);
-    if (formError) setFormError("");
-  };
-
-  const selectAnswer = (answer: string): void => {
-    setSelectedAnswer(answer);
-  };
-  const handleLogin = () => {
-  // This sends the user to the login page and tells our AuthContext
-  // to redirect them back to the quiz page after they are verified.
-  router.push('/login?redirect=/quiz');
-};
-
-  const submitAnswer = (): void => {
-    if (!selectedAnswer) return;
+  // Handles submitting an answer for the current question
+  const handleSubmitAnswer = () => {
+    if (!selectedAnswer) { // Check if an answer is selected (selectedAnswer can be empty string)
+      alert('Please select an answer first!');
+      return;
+    }
 
     const currentQuestion = questions[currentQuestionIndex];
-    setUserAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: selectedAnswer,
-    }));
-    setAnsweredQuestions((prev) => new Set([...prev, currentQuestion.id]));
-    setShowSolution(true);
-  };
-
-  const nextQuestion = (): void => {
-    if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
-      setSelectedAnswer("");
-      setShowSolution(false);
+    // Check if the selected answer's text matches the correct answer's text content
+    // 'selectedAnswer' now directly holds the string content of the selected option
+    if (selectedAnswer === currentQuestion.correct_answer) {
+      setFeedback('Correct!');
+      setScore(prev => prev + 1);
     } else {
-      // Quiz finished, calculate score and show results
-      let correctCount = 0;
-      questions.forEach((q) => {
-        if (userAnswers[q.id] === q.correct_answer) {
-          correctCount++;
-        }
-      });
-      setScore(correctCount);
-      setTimerActive(false);
-      setCurrentView("results");
+      setFeedback('Incorrect!');
+    }
+    
+    // Record the user's answer
+    setUserAnswers(prev => ({
+        ...prev,
+        [currentQuestion.id]: selectedAnswer
+    }));
+    setAnsweredQuestions(prev => new Set([...prev, currentQuestion.id])); // Mark as answered
+
+    setShowSolution(true); // Always show explanation after submission
+  };
+
+  // Handles navigating to the next question or finishing the quiz
+  const handleNextQuestion = () => {
+    setShowSolution(false); // Hide explanation for next question
+    setFeedback(''); // Clear feedback
+    setSelectedAnswer(null); // Clear selected answer by setting to null for next question
+
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(prev => prev + 1); // Advance to next question
+    } else {
+      // Quiz finished
+      setTimerActive(false); // Stop quiz timer
+      alert(`Quiz finished! Your score: ${score} / ${questions.length}`);
+      setQuestions([]); // Clear questions for next quiz
+      setCurrentView("results"); // Switch to results view
     }
   };
 
-  const previousQuestion = (): void => {
+  // Handles navigating to the previous question
+  const handlePreviousQuestion = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex((prev) => prev - 1);
-      const prevQuestion = questions[currentQuestionIndex - 1];
-      setSelectedAnswer(userAnswers[prevQuestion.id] || "");
-      setShowSolution(answeredQuestions.has(prevQuestion.id));
+      setCurrentQuestionIndex(prev => prev - 1);
+      const prevQuestion = questions[currentQuestionIndex - 1]; // Get the question we're going back to
+      setSelectedAnswer(userAnswers[prevQuestion.id] || ""); // Restore previously selected answer
+      setShowSolution(answeredQuestions.has(prevQuestion.id)); // Show solution if already answered
     }
   };
 
-  const restartQuiz = (): void => {
-    setUserAnswers({});
-    setSelectedAnswer("");
-    setShowSolution(false);
-    setAnsweredQuestions(new Set());
-    setCurrentQuestionIndex(0);
-    setScore(0);
-    setTimeElapsed(0);
-    setTimerActive(false);
-    setCurrentView("form");
-    setPdfFile(null);
-    setTopicSelection("");
-    setFormError("");
-    setClassLevel("");
-    setDifficulty("");
-    setNumQuestions(5);
+  // Handles file upload from the input
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setPdfFile(file);
+      // Clear form error if a file is selected
+      if (formError) setFormError("");
+    }
   };
 
-  // Get current question and states
-  const currentQuestion = questions[currentQuestionIndex];
-  const isAnswered = answeredQuestions.has(currentQuestion?.id);
-  const isCorrect =
-    userAnswers[currentQuestion?.id] === currentQuestion?.correct_answer;
+  // Handles topic input change
+  const handleTopicChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    setTopicSelection(e.target.value);
+    // Clear form error if topic is being typed
+    if (formError) setFormError("");
+  };
+
+  // Handles selecting an answer option
+  const selectAnswer = (option: string): void => { // Changed type from 'string' to 'string | null'
+    setSelectedAnswer(option);
+  };
+
+  // Handles login redirection (for the login button)
+  const handleLogin = () => {
+    // This sends the user to the login page and tells our AuthContext
+    // to redirect them back to the quiz page after they are verified.
+    router.push('/login?redirect=/quiz');
+  };
+
+  // Get current question for rendering
+  const currentQuestion = questions[currentQuestionIndex]; // This will be undefined if questions is empty
+  // Derivations for current question status
+  const isAnswered = currentQuestion ? answeredQuestions.has(currentQuestion.id) : false;
+  const isCorrect = currentQuestion && selectedAnswer ? selectedAnswer === currentQuestion.correct_answer : false;
+  // Note: isCorrect and isAnswered are not directly used in the JSX of this file,
+  // but are good for debugging or future conditional rendering if needed.
 
   return (
     <div className="quiz-container">
@@ -323,13 +366,21 @@ const QuizPage: React.FC = () => {
                 className="profile-button"
               >
                 <div className="profile-avatar">
-                  <User className="profile-icon" />
+                  {user.photoURL ? ( // Use next/image for avatar
+                    <Image
+                      src={user.photoURL}
+                      alt="Profile"
+                      className="profile-icon" // Assuming this class styles the image
+                      width={32}
+                      height={32}
+                    />
+                  ) : (
+                    <User className="profile-icon" /> // Fallback icon
+                  )}
                 </div>
                 <span className="profile-name">{user.displayName || user.email || "Guest User"}</span>
                 <ChevronDown
-                  className={`chevron-icon ${
-                    showProfileDropdown ? "rotated" : ""
-                  }`}
+                  className={`chevron-icon ${showProfileDropdown ? "rotated" : ""}`}
                 />
               </button>
 
@@ -340,7 +391,7 @@ const QuizPage: React.FC = () => {
                       <User className="dropdown-icon" />
                       <span>Profile</span>
                     </Link>
-                    <Link href="/settings" className="dropdown-item">
+                    <Link href="/profile" className="dropdown-item"> {/* Link to /profile for settings */}
                       <Settings className="dropdown-icon" />
                       <span>Settings</span>
                     </Link>
@@ -395,10 +446,11 @@ const QuizPage: React.FC = () => {
                     <input
                       type="file"
                       accept=".pdf"
-                      onChange={handleFileChange}
+                      onChange={handleFileUpload}
                       className="file-input"
                     />
                     <FileText className="file-icon" />
+                    {pdfFile && <span className="file-name">{pdfFile.name}</span>}
                   </div>
                 </div>
 
@@ -478,7 +530,7 @@ const QuizPage: React.FC = () => {
           )}
 
           {/* Enhanced Loading View */}
-          {loading && (
+          {currentView === "loading" && ( // Ensure it only shows for 'loading' view
             <div className="loading-container">
               <div className="loading-content">
                 <div className="loading-icon-container">
@@ -539,7 +591,7 @@ const QuizPage: React.FC = () => {
           )}
 
           {/* Enhanced Quiz View */}
-          {currentView === "quiz" && currentQuestion && (
+          {currentView === "quiz" && currentQuestion && ( // Ensure questions are available
             <div className="quiz-view">
               {/* Quiz Header */}
               <div className="quiz-header">
@@ -629,7 +681,7 @@ const QuizPage: React.FC = () => {
                       <Lightbulb className="solution-icon" />
                       <div className="solution-text">
                         <h4 className="solution-status">
-                          {isCorrect ? "🎉 Correct!" : "❌ Incorrect"}
+                          {selectedAnswer === currentQuestion.correct_answer ? "🎉 Correct!" : "❌ Incorrect"}
                         </h4>
                         <p className="solution-explanation">
                           <span className="explanation-label">
@@ -637,7 +689,7 @@ const QuizPage: React.FC = () => {
                           </span>{" "}
                           {currentQuestion.explanation}
                         </p>
-                        {!isCorrect && (
+                        {selectedAnswer !== currentQuestion.correct_answer && ( // Only show correct answer if user was incorrect
                           <p className="correct-answer-text">
                             <span className="correct-label">
                               Correct Answer:
@@ -653,7 +705,7 @@ const QuizPage: React.FC = () => {
                 {/* Action Buttons */}
                 <div className="quiz-actions">
                   <button
-                    onClick={previousQuestion}
+                    onClick={handlePreviousQuestion}
                     disabled={currentQuestionIndex === 0}
                     className="action-button previous-button"
                   >
@@ -663,7 +715,7 @@ const QuizPage: React.FC = () => {
 
                   {!showSolution ? (
                     <button
-                      onClick={submitAnswer}
+                      onClick={handleSubmitAnswer}
                       disabled={!selectedAnswer}
                       className="action-button submit-button"
                     >
@@ -672,7 +724,7 @@ const QuizPage: React.FC = () => {
                     </button>
                   ) : (
                     <button
-                      onClick={nextQuestion}
+                      onClick={handleNextQuestion}
                       className={`action-button next-button ${
                         currentQuestionIndex === questions.length - 1
                           ? "finish-button"
