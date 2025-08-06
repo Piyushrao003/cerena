@@ -4,6 +4,8 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextRequest, NextResponse } from "next/server";
 
 // Initialize the Google Generative AI client
+// Ensure GEMINI_API_KEY is set in your .env.local file for local development
+// and in Vercel project's Environment Variables for deployment.
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 export async function POST(req: NextRequest) {
@@ -25,13 +27,16 @@ export async function POST(req: NextRequest) {
     }
 
     // --- Prepare Content for Gemini ---
-    const modelName = "gemini-1.5-flash";
+    const modelName = "gemini-1.5-flash"; // Using a fast and multimodal model
 
     const requestParts: (
         { text: string } |
         { inlineData: { data: string; mimeType: string } }
     )[] = [];
 
+    // Add file data if present
+    // Note: For best text extraction from PDFs, consider parsing the PDF to text on the frontend
+    // using a library like pdf.js and sending the extracted text as part of the 'prompt'.
     if (file) {
       const mimeType = file.type || 'application/octet-stream';
       const arrayBuffer = await file.arrayBuffer();
@@ -44,21 +49,23 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Add the text prompt, ensuring it's always an object { text: string }
     if (prompt.trim()) {
       requestParts.push({ text: prompt });
-    } else if (!file) {
+    } else if (!file) { // This case should ideally be caught by initial validation
       return NextResponse.json({ error: "No content provided for quiz generation after processing." }, { status: 400 });
     }
 
+    // Final check to ensure requestParts is not empty
     if (requestParts.length === 0) {
         return NextResponse.json({ error: "No valid input parts could be constructed for the AI. Please provide text or a valid file." }, { status: 400 });
     }
 
     // --- Quiz Generation System Instruction for Gemini ---
-    // Keep the strong instruction for the AI, but rely on post-processing for strict adherence.
+    // This detailed instruction guides Gemini to produce the exact JSON format and content.
     const quizSystemInstruction = `
       You are an expert quiz generator named Cerena. Your goal is to create accurate and engaging multiple-choice quizzes.
-
+      
       Your task is to create a multiple-choice quiz based on the provided content.
       Each question must have exactly 4 options (A, B, C, D) and a single correct answer.
       Crucially, for each question, you MUST also provide a detailed, clear, and concise explanation for why the correct answer is right and why the other options are incorrect.
@@ -91,9 +98,9 @@ export async function POST(req: NextRequest) {
     });
 
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: requestParts }],
+      contents: [{ role: 'user', parts: requestParts }], // Correct structure for multimodal input with systemInstruction
       generationConfig: {
-        responseMimeType: "application/json",
+        responseMimeType: "application/json", // Instruct Gemini to return JSON
       },
     });
 
@@ -125,36 +132,27 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // ⭐⭐⭐ CRITICAL FIX: Enforce the exact number of questions here ⭐⭐⭐
+    // ⭐ CRITICAL FIX: Enforce the exact number of questions by slicing the array ⭐
     let finalQuestions = parsedQuizArray;
 
     if (parsedQuizArray.length > numQuestions) {
-        // If AI generated too many questions, slice the array to the requested number
         finalQuestions = parsedQuizArray.slice(0, numQuestions);
         console.warn(`AI generated ${parsedQuizArray.length} questions, truncating to ${numQuestions}.`);
     } else if (parsedQuizArray.length < numQuestions) {
-        // If AI generated too few questions (and not zero), we use what we got
         console.warn(`AI generated only ${parsedQuizArray.length} questions, less than the requested ${numQuestions}.`);
-        // You could add logic here to inform the user if this happens frequently
     }
 
     if (finalQuestions.length === 0) {
-        // If even after parsing, we have no questions (e.g., AI failed to generate any usable ones)
         return NextResponse.json(
             { error: "AI failed to generate any usable questions from the provided content.", details: aiQuizJsonString },
             { status: 500 }
         );
     }
-    // ⭐⭐⭐ END CRITICAL FIX ⭐⭐⭐
 
-
-    const finalResponseData = {
-        questions: finalQuestions // Use the post-processed array
-    };
-
+    // Wrap the AI's JSON string (now processed) into the expected 'quizData.text' format for the frontend.
     return NextResponse.json({ quizData: { text: JSON.stringify(finalResponseData) } });
 
-  } catch (error) {
+  } catch (error: Error) { // ⭐ MODIFIED: Specify error type from 'any' to 'Error' ⭐
     console.error("API Error (src/app/api/quiz/route.ts):", error);
     return NextResponse.json(
       { error: `Failed to generate quiz: ${(error as Error).message}` },
