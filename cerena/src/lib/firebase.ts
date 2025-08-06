@@ -19,9 +19,6 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 
 // IMPORTANT: Your Firebase Configuration using Environment Variables
-// Ensure these environment variables are set in your .env.local file for local development
-// and in Vercel project's Environment Variables for deployment.
-// They must be prefixed with NEXT_PUBLIC_ for Next.js to expose them to client-side code.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -29,18 +26,15 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID // Optional
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
 };
 
-// Initialize Firebase App
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-
-// Get Firebase service instances
 const auth = getAuth(app);
 const db = getFirestore(app);
 
 // -----------------------------------------------------------------------------
-// EXISTING CHAT FUNCTIONS
+// EXISTING CHAT FUNCTIONS (No changes needed in this section)
 // -----------------------------------------------------------------------------
 
 export const createNewChatSession = async (userId: string, firstMessage: string) => {
@@ -61,7 +55,7 @@ export const createNewChatSession = async (userId: string, firstMessage: string)
 
         console.log(`New chat session created for user ${userId} with ID: ${customChatId}`);
         return customChatId;
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+    } catch (error: Error) {
         console.error("Error creating new chat session:", error);
         return null;
     }
@@ -79,7 +73,7 @@ export const saveChatMessage = async (userId: string, chatId: string, message: {
       timestamp: serverTimestamp()
     });
     console.log(`Message saved to chat ${chatId} for user ${userId}.`);
-  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+  } catch (error: Error) {
     console.error("Error saving chat message: ", error);
   }
 };
@@ -103,7 +97,7 @@ export const getChatHistory = async (userId: string, chatId: string) => {
         timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
       };
     });
-  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+  } catch (error: Error) {
     console.error("Error getting chat history: ", error);
     return [];
   }
@@ -123,30 +117,34 @@ export const getChatSessions = async (userId: string) => {
       id: doc.id,
       title: doc.data().title || 'Untitled Chat',
     }));
-  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+  } catch (error: Error) {
     console.error("Error getting chat sessions:", error);
     return [];
   }
 };
 
 // -----------------------------------------------------------------------------
-// NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT
+// NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT (Errors in these sections)
 // -----------------------------------------------------------------------------
 
 /**
- * Updates specific fields in a user's main profile document.
- * Creates the document if it doesn't exist (AuthContext's handleUserDoc also does this on first login).
- * @param userId The UID of the user.
- * @param data An object containing the fields to update (e.g., { studyStreak: 5, totalSessions: 10 }).
+ * Interface for user profile data (to avoid 'any')
  */
-export const updateUserProfile = async (userId: string, data: {
+interface UserProfileData {
     studyStreak?: number;
     totalSessions?: number;
     favoriteSubject?: string;
-    lastActive?: Timestamp; // Or FieldValue.serverTimestamp() from firebase/firestore
-    settings?: Record<string, any>; // For user settings object
-    [key: string]: any; // Allows for flexible updates of other properties
-}) => {
+    lastActive?: Timestamp;
+    settings?: Record<string, any>; // Settings can be a flexible object
+    [key: string]: any; // Allow other properties
+}
+
+/**
+ * Updates specific fields in a user's main profile document.
+ * @param userId The UID of the user.
+ * @param data An object containing the fields to update.
+ */
+export const updateUserProfile = async (userId: string, data: UserProfileData) => { // ⭐ FIX: Explicitly type 'data' ⭐
     if (!userId || !data) {
         console.warn("Attempted to update user profile with missing userId or data.");
         return;
@@ -155,74 +153,20 @@ export const updateUserProfile = async (userId: string, data: {
         const userDocRef = doc(db, "users", userId);
         await setDoc(userDocRef, data, { merge: true });
         console.log(`User profile for ${userId} updated successfully.`);
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+    } catch (error: Error) {
         console.error("Error updating user profile:", error);
     }
 };
 
 /**
- * Saves a new quiz result for a user.
- * @param userId The UID of the user.
- * @param quizResult Data about the completed quiz (score, subject, difficulty, etc.).
+ * Data structure for Usage Summary (to avoid 'any')
  */
-export const saveQuizResult = async (userId: string, quizResult: {
-    score: number;
-    totalQuestions: number;
-    subject: string;
-    difficulty: string;
-    timeTakenSeconds: number;
-    timestamp?: Timestamp;
-}) => {
-    if (!userId || !quizResult) {
-        console.warn("Attempted to save quiz result with missing userId or quizResult data.");
-        return null;
-    }
-    try {
-        const quizResultsCollectionRef = collection(db, "users", userId, "quizResults");
-        const docRef = await addDoc(quizResultsCollectionRef, {
-            ...quizResult,
-            timestamp: serverTimestamp(),
-        });
-        console.log(`Quiz result for ${userId} saved with ID: ${docRef.id}`);
-        return docRef.id;
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
-        console.error("Error saving quiz result:", error);
-        return null;
-    }
-};
-
-/**
- * Fetches recent quiz results for a user.
- * @param userId The UID of the user.
- * @param limitCount The maximum number of results to fetch (default: 5).
- */
-export const getRecentQuizResults = async (userId: string, limitCount: number = 5) => {
-    if (!userId) {
-        console.warn("getRecentQuizResults: userId is missing.");
-        return [];
-    }
-    try {
-        const quizResultsCollectionRef = collection(db, "users", userId, "quizResults");
-        const q = query(quizResultsCollectionRef, orderBy("timestamp", "desc"), limit(limitCount));
-        const querySnapshot = await getDocs(q);
-
-        return querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                score: data.score,
-                totalQuestions: data.totalQuestions,
-                subject: data.subject,
-                difficulty: data.difficulty,
-                timeTakenSeconds: data.timeTakenSeconds,
-                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
-            };
-        });
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
-        console.error("Error getting recent quiz results:", error);
-        return [];
-    }
-};
+interface UsageSummaryData {
+    todayUsedMinutes?: number;
+    weekUsedMinutes?: number;
+    monthUsedMinutes?: number;
+    [key: string]: any; // Allow for flexible usage properties
+}
 
 /**
  * Fetches aggregated usage statistics for a user.
@@ -239,16 +183,11 @@ export const getUsageSummary = async (userId: string) => {
         const docSnap = await getDoc(usageDocRef);
 
         if (docSnap.exists()) {
-            return docSnap.data() as {
-                todayUsedMinutes?: number;
-                weekUsedMinutes?: number;
-                monthUsedMinutes?: number;
-                [key: string]: any;
-            };
+            return docSnap.data() as UsageSummaryData; // ⭐ FIX: Explicitly cast to UsageSummaryData ⭐
         } else {
-            return null; // Document does not exist yet
+            return null;
         }
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+    } catch (error: Error) {
         console.error("Error fetching usage summary:", error);
         return null;
     }
@@ -258,14 +197,9 @@ export const getUsageSummary = async (userId: string) => {
  * Updates aggregated usage statistics for a user.
  * Creates the document if it doesn't exist.
  * @param userId The UID of the user.
- * @param data An object containing usage fields to update (e.g., { todayUsedMinutes: 60 }).
+ * @param data An object containing usage fields to update.
  */
-export const updateUsageSummary = async (userId: string, data: {
-    todayUsedMinutes?: number;
-    weekUsedMinutes?: number;
-    monthUsedMinutes?: number;
-    [key: string]: any;
-}) => {
+export const updateUsageSummary = async (userId: string, data: UsageSummaryData) => { // ⭐ FIX: Explicitly type 'data' ⭐
     if (!userId || !data) {
         console.warn("Attempted to update usage summary with missing userId or data.");
         return;
@@ -274,7 +208,7 @@ export const updateUsageSummary = async (userId: string, data: {
         const usageDocRef = doc(db, "users", userId, "usageSummary");
         await setDoc(usageDocRef, data, { merge: true });
         console.log(`Usage summary for ${userId} updated successfully.`);
-    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
+    } catch (error: Error) {
         console.error("Error updating usage summary:", error);
     }
 };
