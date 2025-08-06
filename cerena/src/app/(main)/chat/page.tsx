@@ -13,7 +13,7 @@ import {
 } from "@/lib/firebase";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import Image from 'next/image'; // Added: Import Image for optimization
+import Image from 'next/image';
 
 // Helper component for client-side timestamp rendering
 const ClientTimestamp = ({ timestamp }: { timestamp: Date }) => {
@@ -51,11 +51,11 @@ const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false); // For AI response loading (input area)
+  const [loading, setLoading] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isSessionsLoading, setIsSessionsLoading] = useState(true); // Indicates chat sessions are being fetched
-  const [isMessagesLoading, setIsMessagesLoading] = useState(false); // Indicates current chat messages are being fetched
+  const [isSessionsLoading, setIsSessionsLoading] = useState(true);
+  const [isMessagesLoading, setIsMessagesLoading] = useState(false);
 
   // --- Refs for UI elements ---
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -78,7 +78,6 @@ const ChatPage = () => {
         setChatSessions(sessions as ChatSession[]);
 
         if (sessions.length > 0) {
-            // Only set currentChatId if nothing is selected OR if the current one is somehow invalid/missing
             if (!currentChatId || !sessions.some(s => s.id === currentChatId)) {
                 setCurrentChatId(sessions[0].id);
             }
@@ -92,7 +91,7 @@ const ChatPage = () => {
     } finally {
         setIsSessionsLoading(false);
     }
-  }, [user, currentChatId, setChatSessions, setCurrentChatId, setIsSessionsLoading]); // Added setters to dependencies for ESLint compliance
+  }, [user, currentChatId, setChatSessions, setCurrentChatId, setIsSessionsLoading]);
 
   const startNewChat = useCallback(() => {
     setCurrentChatId(null);
@@ -247,7 +246,7 @@ const ChatPage = () => {
       }
     };
     fetchAndSetMessages();
-  }, [user, currentChatId, getChatHistory, setMessages, setIsMessagesLoading]); // ⭐ MODIFIED: Corrected dependencies ⭐
+  }, [user, currentChatId, getChatHistory, setMessages, setIsMessagesLoading]);
 
   // Effect 3: Scrolls chat body to bottom when messages or AI loading state changes
   useEffect(() => {
@@ -323,7 +322,7 @@ const ChatPage = () => {
             {!authLoading && !user && <p className="no-chats-message">Please log in to see your chats.</p>}
             
             {/* Loading sessions */}
-            {!authLoading && user && isSessionsLoading && chatSessions.length === 0 && currentChatId === null && (
+            {!authLoading && user && isSessionsLoading && chatSessions.length === 0 && (
                 <p className="loading-chats-message">Loading chats...</p>
             )}
             {/* No chats after loading */}
@@ -382,11 +381,11 @@ const ChatPage = () => {
             >
               <div className="profile-avatar">
                 {user?.photoURL ? (
-                  <Image // OPTIMIZED: Use next/image for user avatar
+                  <Image
                     src={user.photoURL}
                     alt="Profile"
                     className="profile-image"
-                    width={40} // Adjust width/height based on your CSS for .profile-image
+                    width={40}
                     height={40}
                   />
                 ) : (
@@ -401,11 +400,11 @@ const ChatPage = () => {
                 <div className="profile-info">
                   <div className="profile-avatar-large">
                     {user?.photoURL ? (
-                      <Image // OPTIMIZED: Use next/image for large avatar
+                      <Image
                         src={user.photoURL}
                         alt="Profile"
                         className="profile-image"
-                        width={60} // Adjust width/height based on your CSS for .profile-avatar-large
+                        width={60}
                         height={60}
                       />
                     ) : (
