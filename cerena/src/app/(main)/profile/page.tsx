@@ -24,19 +24,16 @@ import {
   Award,
   Target,
   LogOut,
-} from "lucide-react"; // Removed TrendingUp as it was unused
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
 import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 import {
-  doc,
-  getDoc,
-} from "firebase/firestore";
-import {
-  getRecentQuizResults,
+  getRecentQuizResults, // ⭐ FIX: Ensure this is correctly imported (it is from firebase.ts) ⭐
   getUsageSummary,
-} from "@/lib/firebase";
-import Image from 'next/image'; // Added for image optimization
+} from "@/lib/firebase"; // Make sure getRecentQuizResults is indeed exported from firebase.ts
+import Image from 'next/image';
 
 // Types for better type safety
 interface UserDataDisplay {
@@ -112,11 +109,11 @@ interface QuizDataDisplay {
   difficultyBreakdown: DifficultyBreakdown[];
 }
 
-// ⭐ NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state) ⭐
+// ⭐ FIX: NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state) ⭐
 interface RecentChatSession {
   id: string;
   title: string;
-  date: string; // Stored as string, e.g., from toLocaleString()
+  date: string;
   subject: string;
   progress: number;
   difficulty: string;
@@ -154,7 +151,7 @@ const ProfilePage: React.FC = () => {
       }
     };
     fetchStats();
-  }, [authUser, authLoading, getUsageSummary]); // Added getUsageSummary to dependencies for ESLint compliance
+  }, [authUser, authLoading, getUsageSummary]); // getUsageSummary is a stable import.
 
 
   const [showSettings, setShowSettings] = useState(false);
@@ -429,13 +426,26 @@ const ProfilePage: React.FC = () => {
     };
 
     aggregateQuizData();
-  }, [authUser, authLoading, getRecentQuizResults]); // Added getRecentQuizResults to dependencies for ESLint compliance
+  }, [authUser, authLoading, getRecentQuizResults]);
 
-  // Effect 4: Fetch Recent Chat/Quiz Sessions for display (Removed duplicate useEffect, this logic is in Effect 3)
-  // Replaced with a more explicit call within useEffect below if needed.
-  // The original log shows two useEffects, but we consolidated it into one above.
-  // This warning was specifically about 'getRecentQuizResults' not being in deps of an effect it was called in.
-  // Now fixed by adding it above.
+  // Effect 4: Fetch Recent Chat/Quiz Sessions for display
+  useEffect(() => {
+    if (!authUser || authLoading) return;
+
+    const fetchRecent = async () => {
+      const fetchedQuizzes = await getRecentQuizResults(authUser.uid, 5);
+      const mappedSessions: RecentChatSession[] = fetchedQuizzes.map((quiz) => ({
+        id: quiz.id,
+        title: `${quiz.subject} Quiz`,
+        date: quiz.timestamp.toLocaleString(),
+        subject: quiz.subject,
+        progress: Math.round((quiz.score / quiz.totalQuestions) * 100),
+        difficulty: quiz.difficulty,
+      }));
+      setRecentChats(mappedSessions);
+    };
+    fetchRecent();
+  }, [authUser, authLoading, getRecentQuizResults, setRecentChats]); // Added setRecentChats to dependencies for ESLint compliance
 
   // Utility functions with useCallback for performance
   const getAchievementStars = useCallback(
@@ -621,8 +631,6 @@ const ProfilePage: React.FC = () => {
     },
   ];
 
-  // Correct the "Subjects Covered" in studyStats to use the calculated achievementProgress
-  studyStats[3].value = achievementProgress.subjectsExplored;
   // Define achievements array (depends on achievementProgress)
   const achievements: Achievement[] = [
     {
