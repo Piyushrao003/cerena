@@ -1,8 +1,8 @@
 // src/app/(auth)/login/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation'; // ⭐ ADDED: usePathname ⭐
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { User, Mail, Lock, LogIn, UserPlus, Google } from 'lucide-react'; // Assuming these are all used
@@ -17,12 +17,11 @@ const LoginPage: React.FC = () => {
 
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pathname = usePathname(); // ⭐ ADDED: usePathname ⭐
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth(); // Destructure user for immediate check
 
-  // Determine redirect path (e.g., from quiz or chat page)
-  const redirectPath = searchParams.get('redirect');
-
   // Handle successful authentication action
+  // ⭐ MODIFIED: useCallback dependencies for handleAuthAction ⭐
   const handleAuthAction = useCallback(async (authPromise: Promise<any>) => {
     setLoading(true);
     setError(null);
@@ -32,15 +31,14 @@ const LoginPage: React.FC = () => {
         setError(result.error.message || "An authentication error occurred.");
       } else if (result.user) {
         // AuthContext useEffect already handles redirection after login.
-        // This component just needs to know login was successful.
         console.log("Authentication successful, AuthContext will redirect.");
       }
-    } catch (err: any) {
+    } catch (err: any) { // Keep as 'any' or cast explicitly to Error if ESLint requires
       setError(err.message || "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
-  }, []); // Empty dependency array because handleAuthAction only uses setters and async results
+  }, [setLoading, setError]); // ⭐ ADDED: Setters to dependencies ⭐
 
   // Effect to clear error message when switching between login/signup views
   useEffect(() => {
