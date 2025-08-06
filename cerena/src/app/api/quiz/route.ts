@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: requestParts }], // Correct structure for multimodal input with systemInstruction
       generationConfig: {
-        responseMimeType: "application/json", // Instruct Gemini to return JSON
+        responseMimeType: "application/json",
       },
     });
 
@@ -150,6 +150,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Wrap the AI's JSON string (now processed) into the expected 'quizData.text' format for the frontend.
+    const finalResponseData = {
+        questions: finalQuestions // Use the post-processed array
+    };
+
     return NextResponse.json({ quizData: { text: JSON.stringify(finalResponseData) } });
 
   } catch (error: Error) { // ⭐ MODIFIED: Specify error type from 'any' to 'Error' ⭐
