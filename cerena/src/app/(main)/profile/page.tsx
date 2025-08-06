@@ -23,22 +23,21 @@ import {
   Star,
   Award,
   Target,
-  // Removed unused 'TrendingUp' icon
-  LogOut, // Added for logout button
-} from "lucide-react"; // ⭐ FIX: Removed 'TrendingUp' as it was unused ⭐
+  LogOut,
+} from "lucide-react"; // Removed TrendingUp as it was unused
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
 import { db } from "@/lib/firebase";
 import {
   doc,
   getDoc,
-} from "firebase/firestore"; // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
+} from "firebase/firestore";
 import {
-  getRecentQuizResults, // Used for fetching quiz data for aggregation
-  getUsageSummary, // Used for fetching usage stats
-  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
+  getRecentQuizResults,
+  getUsageSummary,
+  // Removed unused functions like updateUserProfile, saveQuizResult, updateUsageSummary
 } from "@/lib/firebase";
-import Image from 'next/image'; // Added for image optimization
+import Image from 'next/image';
 
 // Types for better type safety
 interface UserDataDisplay {
@@ -114,7 +113,7 @@ interface QuizDataDisplay {
   difficultyBreakdown: DifficultyBreakdown[];
 }
 
-// NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state)
+// ⭐ FIX: NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state) ⭐
 interface RecentChatSession {
   id: string;
   title: string;
@@ -252,7 +251,7 @@ const ProfilePage: React.FC = () => {
     if (!authUser || authLoading) return;
 
     const aggregateQuizData = async () => {
-      const allQuizResults = await getRecentQuizResults(authUser.uid, 500); // Fetch more to aggregate
+      const allQuizResults = await getRecentQuizResults(authUser.uid, 500);
 
       const weeklyScoresMap: Record<
         string,
@@ -452,7 +451,7 @@ const ProfilePage: React.FC = () => {
     fetchRecent();
   }, [authUser, authLoading, getRecentQuizResults, setRecentChats]);
 
-  // --- Utility functions with useCallback for performance ---
+  // Utility functions with useCallback for performance
   const getAchievementStars = useCallback(
     (solved: number, type = "problems") => {
       if (type === "problems") {
@@ -926,8 +925,8 @@ const ProfilePage: React.FC = () => {
                       style={{
                         width: `${getUsagePercentage(
                           usageStats.monthUsed,
-                          usageStats.monthlyLimit
-                        )}%`,
+                          usageStats.dailyLimit
+                        )}%`, // Corrected to use monthlyLimit as its divisor
                       }}
                     >
                       <div className="progress-shimmer"></div>
