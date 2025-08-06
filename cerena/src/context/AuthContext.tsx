@@ -7,12 +7,14 @@ import { auth, db } from '@/lib/firebase'; // Ensure db (Firestore) is imported
 import { doc, setDoc, Timestamp, getDoc } from 'firebase/firestore'; // Firestore functions for user doc
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
+import { FirebaseError } from 'firebase/app'; // Add this import at the top
+// ...
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  signInWithGoogle: () => Promise<any>;
-  signInWithEmail: (email: string, password: string) => Promise<any>;
-  signUpWithEmail: (email: string, password: string, displayName: string) => Promise<any>;
+  signInWithGoogle: () => Promise<{ user?: User; error?: FirebaseError | Error }>;
+  signInWithEmail: (email: string, password: string) => Promise<{ user?: User; error?: FirebaseError | Error }>;
+  signUpWithEmail: (email: string, password: string, displayName: string) => Promise<{ user?: User; error?: FirebaseError | Error }>;
   logout: () => Promise<void>;
 }
 
@@ -154,4 +156,5 @@ export const useAuth = () => {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
+
 };
