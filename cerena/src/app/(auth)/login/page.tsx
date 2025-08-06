@@ -4,13 +4,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import Link from 'next/link';
+// import Link from 'next/link'; // ⭐ REMOVED: Unused import as per warning ⭐
 import {
   User, Mail, Lock, LogIn, UserPlus,
-  // ⭐ FIX: 'Google' icon is not directly exported in some Lucide versions.
-  // Using 'Chrome' as a common alternative for a browser/Google-like icon.
-  // If you have a specific Google SVG/image, you'd import that here.
-  Chrome // ⭐ MODIFIED: Replaced 'Google' icon with 'Chrome' from lucide-react ⭐
+  Chrome // Replaced Google with Chrome icon for Lucide compatibility
 } from 'lucide-react';
 
 const LoginPage: React.FC = () => {
@@ -24,13 +21,14 @@ const LoginPage: React.FC = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  // Ensure useAuth return type allows for error objects as defined in AuthContext.tsx
+  // Ensure useAuth return type allows for user and error objects as defined in AuthContext.tsx
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth();
 
-  // Handle successful authentication action
-  // ⭐ FIX: Explicitly type the 'authPromise' parameter and caught 'err' to satisfy strict ESLint/TS rules ⭐
+  // Handle authentication action (login or signup)
+  // ⭐ FIX: Explicitly type the `authPromise` parameter and its return structure ⭐
   const handleAuthAction = useCallback(async (
-    authPromise: Promise<{ user?: any; error?: Error | string }> // Type as user or error, as defined in AuthContextType
+    // authPromise is expected to return { user: User } on success or { error: Error | string } on failure
+    authPromise: Promise<{ user?: import('firebase/auth').User; error?: Error | string }> 
   ) => {
     setLoading(true);
     setError(null);
@@ -38,17 +36,19 @@ const LoginPage: React.FC = () => {
       const result = await authPromise;
 
       if (result.error) {
-        // If result.error is an object with a 'message' property, use it. Otherwise, convert to string.
+        // ⭐ FIX: Safely access error message, handling string or Error objects ⭐
         setError(typeof result.error === 'string' ? result.error : result.error.message || "An authentication error occurred.");
       } else if (result.user) {
+        // AuthContext useEffect already handles redirection after login.
         console.log("Authentication successful, AuthContext will redirect.");
       }
-    } catch (err: unknown) { // ⭐ FIX: Catch 'unknown' and then assert or check ⭐
+    } catch (err: unknown) { // ⭐ FIX: Catch as 'unknown' for type safety ⭐
+      // ⭐ FIX: Safely convert unknown error to string for display ⭐
       setError((err instanceof Error ? err.message : String(err)) || "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
-  }, [setLoading, setError]); // Dependencies added for useCallback to satisfy exhaustive-deps
+  }, [setLoading, setError]); // Dependencies for useCallback: setters are stable.
 
   // Effect to clear error message when switching between login/signup views
   useEffect(() => {
@@ -59,7 +59,7 @@ const LoginPage: React.FC = () => {
   useEffect(() => {
     if (user && router && searchParams && pathname === '/login') {
       const redirect = searchParams.get('redirect');
-      router.push(redirect || '/');
+      router.push(redirect || '/'); // Redirect to previous page or homepage
     }
   }, [user, router, searchParams, pathname]);
 
@@ -162,7 +162,7 @@ const LoginPage: React.FC = () => {
           className="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full flex items-center justify-center gap-2 mb-4"
           disabled={loading}
         >
-          <Chrome size={20} /> {/* ⭐ FIX: Replaced Google with Chrome icon ⭐ */}
+          <Chrome size={20} /> {/* Replaced Google with Chrome icon */}
           {isLoginView ? 'Login with Google' : 'Sign Up with Google'}
         </button>
 
