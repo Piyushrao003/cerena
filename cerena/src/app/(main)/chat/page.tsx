@@ -6,14 +6,14 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/chat.css";
 import {
-  createNewChatSession, // Creates new chat in Firestore
-  getChatSessions,      // Fetches list of chat sessions
-  getChatHistory,       // Fetches messages for a specific chat
-  saveChatMessage,      // Saves individual messages to Firestore
-} from "@/lib/firebase"; // Ensure all these are correctly imported and exported from firebase.ts
+  createNewChatSession,
+  getChatSessions,
+  getChatHistory,
+  saveChatMessage,
+} from "@/lib/firebase";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import Image from 'next/image'; // ⭐ ADDED: Import Image for optimization ⭐
+import Image from 'next/image'; // Added: Import Image for optimization
 
 // Helper component for client-side timestamp rendering
 const ClientTimestamp = ({ timestamp }: { timestamp: Date }) => {
@@ -45,141 +45,114 @@ interface ChatSession {
 // Main ChatPage Component
 const ChatPage = () => {
   // --- States ---
-  // Authenticated user and loading status from AuthContext
   const { user, logout, loading: authLoading } = useAuth();
   
-  const [message, setMessage] = useState(""); // Current message in input field
-  const [messages, setMessages] = useState<Message[]>([]); // All messages in current chat view
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]); // List of recent chats in sidebar
-  const [currentChatId, setCurrentChatId] = useState<string | null>(null); // ID of the currently active chat
-  const [loading, setLoading] = useState(false); // Loading state for AI response (input area)
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false); // State for profile dropdown
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true); // State for sidebar visibility (default open)
-  const [isSessionsLoading, setIsSessionsLoading] = useState(true); // New state to indicate chat sessions are loading
-  const [isMessagesLoading, setIsMessagesLoading] = useState(false); // New state to indicate current chat messages are being fetched
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
+  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false); // For AI response loading (input area)
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSessionsLoading, setIsSessionsLoading] = useState(true); // Indicates chat sessions are being fetched
+  const [isMessagesLoading, setIsMessagesLoading] = useState(false); // Indicates current chat messages are being fetched
 
   // --- Refs for UI elements ---
   const dropdownRef = useRef<HTMLDivElement>(null);
   const chatBodyRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // --- Callbacks (memoized functions to prevent unnecessary re-creations) ---
+  // --- Callbacks (memoized functions) ---
 
-  // Function to load chat sessions for the sidebar
-  // This function is now more focused on just fetching and updating the sidebar list,
-  // and setting the `currentChatId` only if necessary.
-  const loadChatSessions = useCallback(async () => { // Removed currentChatId from useCallback dependencies
-    if (!user) { // If no user, clear everything and return
+  const loadChatSessions = useCallback(async () => {
+    if (!user) {
         setChatSessions([]);
-        setCurrentChatId(null); // Explicitly clear selected chat
-        setIsSessionsLoading(false); // Stop loading sessions
+        setCurrentChatId(null);
+        setIsSessionsLoading(false);
         return;
     }
 
-    setIsSessionsLoading(true); // Start loading sessions indicator
+    setIsSessionsLoading(true);
     try {
-        const sessions = await getChatSessions(user.uid); // Fetch session titles
-        setChatSessions(sessions as ChatSession[]); // Update the state that populates the sidebar
+        const sessions = await getChatSessions(user.uid);
+        setChatSessions(sessions as ChatSession[]);
 
         if (sessions.length > 0) {
             // Only set currentChatId if nothing is selected OR if the current one is somehow invalid/missing
             if (!currentChatId || !sessions.some(s => s.id === currentChatId)) {
-                setCurrentChatId(sessions[0].id); // Select the latest session's ID
+                setCurrentChatId(sessions[0].id);
             }
-            // If currentChatId is already valid and present in sessions, do nothing (keep it selected)
         } else {
-            // No sessions available, ensure we are in a "new chat" state
-            setCurrentChatId(null); // No chat selected, ready for a new one
+            setCurrentChatId(null);
         }
     } catch (error) {
         console.error("Error loading chat sessions:", error);
-        setChatSessions([]); // Clear sessions on error
-        setCurrentChatId(null); // Ensure no chat is selected
+        setChatSessions([]);
+        setCurrentChatId(null);
     } finally {
-        setIsSessionsLoading(false); // Stop loading sessions indicator
+        setIsSessionsLoading(false);
     }
-  }, [user, currentChatId]); // ⭐ MODIFIED: Added currentChatId as a dependency back here.
-    // Explanation: currentChatId needs to be a dependency here because `loadChatSessions` reads its current value
-    // (`!currentChatId || !sessions.some(s => s.id === currentChatId)`).
-    // If it's not here, it would capture a stale `currentChatId` from the render when `loadChatSessions` was created.
+  }, [user, currentChatId, setChatSessions, setCurrentChatId, setIsSessionsLoading]); // Added setters to dependencies for ESLint compliance
 
-  // Function to start a new chat conversation (resets UI state to new chat mode)
-  const startNewChat = useCallback(() => { // Removed currentChatId from useCallback dependencies
-    setCurrentChatId(null); // Explicitly null to signal a new chat
-    setMessages([{ // Immediately show the welcome message for a blank slate
+  const startNewChat = useCallback(() => {
+    setCurrentChatId(null);
+    setMessages([{
         id: 'initial-welcome',
         content: 'Hello! I\'m Cerena. How can I help you with your studies today?',
         sender: 'bot',
         timestamp: new Date()
     }]);
-    setLoading(false); // Clear AI loading state
-    setMessage(''); // Clear input message on new chat
+    setLoading(false);
+    setMessage('');
     if (window.innerWidth < 768) {
       setIsSidebarOpen(false);
     }
-  }, [setMessages, setLoading, setMessage, setIsSidebarOpen]); // ⭐ MODIFIED: Added setters to dependencies for ESLint ⭐
-    // Explanation: ESLint's 'exhaustive-deps' rule flags setters. While React guarantees setters are stable,
-    // including them here silences the warning. No functional change, just linting compliance.
+  }, [setMessages, setLoading, setMessage, setIsSidebarOpen]);
 
-  // Function to handle sending messages (user input and AI responses)
   const handleSendMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault(); // Prevent default form submission
-
-    // Basic validation: Ensure message is not empty, not already loading, and user is logged in
+    if (e) e.preventDefault();
     if (!message.trim() || loading || !user) {
       return;
     }
 
     const userMessageContent = message.trim();
-    let currentSessionId = currentChatId; // Use a local variable for this function's scope
+    let currentSessionId = currentChatId;
 
-    setLoading(true); // Activate loading indicator for AI response
+    setLoading(true);
 
-    // Prepare user message for immediate display and later save
     const userMessage: Message = {
-      id: Date.now().toString(), // Simple unique ID for local display
+      id: Date.now().toString(),
       content: userMessageContent,
       sender: 'user',
       timestamp: new Date()
     };
 
-    // ⭐ CRITICAL FLOW ADJUSTMENT for new chats: Ensure sequential execution ⭐
     if (currentSessionId === null) {
-        // Step 1: Add user's first message to local state immediately (for responsiveness)
-        setMessages([userMessage]); // Replace welcome message with user's first message
-        setMessage(''); // Clear input field
+        setMessages([userMessage]);
+        setMessage('');
 
-        // Step 2: Create the chat session in Firestore. Use user's first message content as its title.
         const newId = await createNewChatSession(user.uid, userMessageContent);
         if (!newId) {
             console.error("Failed to create new chat session in DB.");
             setLoading(false);
-            // Optionally: display an alert or toast message to the user if session creation fails
             return;
         }
-        currentSessionId = newId; // Update local variable
-        setCurrentChatId(newId); // Update component state with the new chat ID (will trigger message-loading effect)
+        currentSessionId = newId;
+        setCurrentChatId(newId);
         
-        // Step 3: Save user's first message to the newly created chat in Firestore
         await saveChatMessage(user.uid, currentSessionId, { sender: 'user', content: userMessageContent });
-        
-        // Step 4: Reload chat sessions to show the NEW chat in the sidebar and ensure it's selected
-        await loadChatSessions(); // No need for 'true', loadChatSessions now handles its own selection logic
+        await loadChatSessions();
     } else {
-        // For existing chats:
-        // Add user's message to local state
-        setMessages(prev => [...prev, userMessage]); // Append user message
-        setMessage(''); // Clear input field
-        // Save user's message to Firestore
+        setMessages(prev => [...prev, userMessage]);
+        setMessage('');
         await saveChatMessage(user.uid, currentSessionId, { sender: 'user', content: userMessageContent });
     }
 
     try {
-      // Send user message to your AI API endpoint
       const formData = new FormData();
-      formData.append('prompt', userMessageContent); // Always send the user's message content
+      formData.append('prompt', userMessageContent);
 
-      const response = await fetch('/api/chat', { // Assuming /api/chat is your AI endpoint
+      const response = await fetch('/api/chat', {
         method: 'POST',
         body: formData,
       });
@@ -192,19 +165,17 @@ const ChatPage = () => {
       const data = await response.json();
       const botResponseContent = data.text;
 
-      // Add bot's response to local state
       const botResponse: Message = {
-        id: (Date.now() + 1).toString(), // Ensure unique ID for bot message
+        id: (Date.now() + 1).toString(),
         content: botResponseContent,
         sender: 'bot',
         timestamp: new Date()
       };
-      setMessages(prev => [...prev, botResponse]); // Append bot response
+      setMessages(prev => [...prev, botResponse]);
 
-      // Save bot's message to Firestore
       await saveChatMessage(user.uid, currentSessionId, { sender: 'bot', content: botResponseContent });
 
-    } catch (apiError: Error) { // ⭐ MODIFIED: Specify error type from 'any' to 'Error' ⭐
+    } catch (apiError: Error) {
       console.error("Error during AI response or saving bot message:", apiError);
       const errorResponse: Message = {
         id: (Date.now() + 1).toString(),
@@ -212,49 +183,45 @@ const ChatPage = () => {
         sender: "bot",
         timestamp: new Date(),
       };
-      setMessages(prev => [...prev, errorResponse]); // Display error message in chat
+      setMessages(prev => [...prev, errorResponse]);
     } finally {
-      setLoading(false); // Deactivate loading indicator
+      setLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) { // Send on Enter, allow Shift+Enter for new line
-      e.preventDefault(); // Prevent new line
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
       handleSendMessage();
     }
   };
 
-  // Helper function to get user initials for avatar display
   const getInitials = (name?: string | null, email?: string | null) => {
     if (name) return name.charAt(0).toUpperCase();
     if (email) return email.charAt(0).toUpperCase();
-    return "U"; // Default initial if no name or email
+    return "U";
   };
 
   // --- Effects ---
 
   // Effect 1: Loads chat sessions initially and whenever user/auth state changes
-  // This effect is responsible for populating the sidebar.
   useEffect(() => {
-    // Only run if user is available and auth state is finalized
     if (user && !authLoading) {
-      loadChatSessions(); // Call loadChatSessions (no 'true' needed here, it handles selection)
+      loadChatSessions();
     }
-  }, [user, authLoading, loadChatSessions]); // Dependencies
+  }, [user, authLoading, loadChatSessions]);
 
   // Effect 2: Loads messages for the currently selected chat (or sets welcome for new/logged out)
-  // This effect is responsible for populating the main chat window.
   useEffect(() => {
     const fetchAndSetMessages = async () => {
-      if (!user) { // If user is not logged in, clear messages
+      if (!user) {
         setMessages([]);
-        setIsMessagesLoading(false); // Ensure loading is false
+        setIsMessagesLoading(false);
         return;
       }
 
-      if (currentChatId) { // If a chat ID is selected, fetch its history
-        setIsMessagesLoading(true); // Indicate loading messages for this chat
+      if (currentChatId) {
+        setIsMessagesLoading(true);
         try {
           const history = await getChatHistory(user.uid, currentChatId);
           setMessages(history as Message[]);
@@ -267,33 +234,30 @@ const ChatPage = () => {
             timestamp: new Date()
           }]);
         } finally {
-          setIsMessagesLoading(false); // Stop loading
+          setIsMessagesLoading(false);
         }
-      } else { // If no currentChatId is selected (new chat state or no chats at all for the user)
-        setMessages([{ // Always display initial welcome message in this state
+      } else { // If no currentChatId selected (new chat state or no chats at all for the user)
+        setMessages([{
           id: 'initial-welcome',
           content: 'Hello! I\'m Cerena. How can I help you with your studies today?',
           sender: 'bot',
           timestamp: new Date()
         }]);
-        setIsMessagesLoading(false); // No messages loading for initial welcome
+        setIsMessagesLoading(false);
       }
     };
     fetchAndSetMessages();
-  }, [user, currentChatId, getChatHistory, setMessages, setIsMessagesLoading]); // ⭐ MODIFIED: Corrected dependencies for ESLint compliance ⭐
-    // Explanation: getChatHistory is imported and stable, but ESLint often wants it if called inside.
-    // Setters (setMessages, setIsMessagesLoading) are stable and don't functionally need to be here,
-    // but including them silences ESLint warnings.
+  }, [user, currentChatId, getChatHistory, setMessages, setIsMessagesLoading]); // ⭐ MODIFIED: Corrected dependencies ⭐
 
   // Effect 3: Scrolls chat body to bottom when messages or AI loading state changes
   useEffect(() => {
     if (chatBodyRef.current) {
       const timeoutId = setTimeout(() => {
         chatBodyRef.current!.scrollTop = chatBodyRef.current!.scrollHeight;
-      }, 50); // Small delay to ensure DOM update before scroll
+      }, 50);
       return () => clearTimeout(timeoutId);
     }
-  }, [messages, loading, isMessagesLoading]); // Dependencies
+  }, [messages, loading, isMessagesLoading]);
 
   // Effect 4: Auto-resizes textarea based on content
   useEffect(() => {
@@ -301,7 +265,7 @@ const ChatPage = () => {
       textareaRef.current.style.height = "auto";
       textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
     }
-  }, [message]); // Dependency
+  }, [message]);
 
   // Effect 5: Closes profile dropdown when clicking outside
   useEffect(() => {
@@ -319,7 +283,7 @@ const ChatPage = () => {
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isDropdownOpen]); // Dependency
+  }, [isDropdownOpen]);
 
   // --- Render (JSX) ---
   return (
@@ -359,7 +323,7 @@ const ChatPage = () => {
             {!authLoading && !user && <p className="no-chats-message">Please log in to see your chats.</p>}
             
             {/* Loading sessions */}
-            {!authLoading && user && isSessionsLoading && chatSessions.length === 0 && (
+            {!authLoading && user && isSessionsLoading && chatSessions.length === 0 && currentChatId === null && (
                 <p className="loading-chats-message">Loading chats...</p>
             )}
             {/* No chats after loading */}
@@ -418,7 +382,7 @@ const ChatPage = () => {
             >
               <div className="profile-avatar">
                 {user?.photoURL ? (
-                  <Image // ⭐ OPTIMIZED: Use next/image for user avatar ⭐
+                  <Image // OPTIMIZED: Use next/image for user avatar
                     src={user.photoURL}
                     alt="Profile"
                     className="profile-image"
@@ -437,7 +401,7 @@ const ChatPage = () => {
                 <div className="profile-info">
                   <div className="profile-avatar-large">
                     {user?.photoURL ? (
-                      <Image // ⭐ OPTIMIZED: Use next/image for large avatar ⭐
+                      <Image // OPTIMIZED: Use next/image for large avatar
                         src={user.photoURL}
                         alt="Profile"
                         className="profile-image"
@@ -475,7 +439,7 @@ const ChatPage = () => {
                     </svg>
                     Profile
                   </Link>
-                  <Link href="/profile" className="menu-item"> {/* Updated to /profile */}
+                  <Link href="/profile" className="menu-item">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       width="18"
@@ -523,36 +487,39 @@ const ChatPage = () => {
                   <span className="dot"></span><span className="dot"></span><span className="dot"></span>
                 </div>
               </div>
-          ) : messages.length === 0 ? ( // Show initial welcome if no messages
-            <div className="chat-message bot">
-              <div className="message-avatar">C</div>
-              <div className="message-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  Hello! I'm Cerena. How can I help you with your studies today?
-                </ReactMarkdown>
-                <ClientTimestamp timestamp={new Date()} />
-              </div>
-            </div>
-          ) : ( // Show messages if loaded
-            messages.map((msg) => (
-              <div key={msg.id} className={`chat-message ${msg.sender}`}>
-                <div className="message-avatar">
-                  {msg.sender === "bot" ? (
-                    <span>C</span>
-                  ) : (
-                    <span>{getInitials(user?.displayName, user?.email)}</span>
-                  )}
-                </div>
+          ) : (
+            // Conditional rendering for welcome message vs. actual messages
+            messages.length === 0 && currentChatId === null && !isSessionsLoading && user ? (
+              <div className="chat-message bot">
+                <div className="message-avatar">C</div>
                 <div className="message-content">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {msg.content}
+                    Hello! I'm Cerena. How can I help you with your studies today?
                   </ReactMarkdown>
-                  <ClientTimestamp timestamp={msg.timestamp} />
+                  <ClientTimestamp timestamp={new Date()} />
                 </div>
               </div>
-            ))
+            ) : (
+              messages.map((msg) => (
+                <div key={msg.id} className={`chat-message ${msg.sender}`}>
+                  <div className="message-avatar">
+                    {msg.sender === "bot" ? (
+                      <span>C</span>
+                    ) : (
+                      <span>{getInitials(user?.displayName, user?.email)}</span>
+                    )}
+                  </div>
+                  <div className="message-content">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {msg.content}
+                    </ReactMarkdown>
+                    <ClientTimestamp timestamp={msg.timestamp} />
+                  </div>
+                </div>
+              ))
+            )
           )}
-          {loading && !isMessagesLoading && ( // Show AI typing indicator only if not loading history
+          {loading && ( // This is for AI typing indicator, not history loading
             <div className="chat-message bot">
               <div className="message-avatar">C</div>
               <div className="message-content typing-indicator">
@@ -579,7 +546,7 @@ const ChatPage = () => {
               <button
                 className="send-btn"
                 onClick={handleSendMessage}
-                disabled={!message.trim() || loading || isMessagesLoading} // Disable if messages are loading
+                disabled={!message.trim() || loading || isMessagesLoading}
                 aria-label="Send message"
               >
                 <svg
