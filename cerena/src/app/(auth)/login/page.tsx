@@ -4,10 +4,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-// import Link from 'next/link'; // ⭐ REMOVED: Unused import as per warning ⭐
+// import Link from 'next/link'; // ⭐ FIX: Removed unused import 'Link' as per warning ⭐
 import {
   User, Mail, Lock, LogIn, UserPlus,
-  Chrome // Replaced Google with Chrome icon for Lucide compatibility
+  Chrome // Replaced 'Google' icon with 'Chrome' from lucide-react (as 'Google' might not be exported directly)
 } from 'lucide-react';
 
 const LoginPage: React.FC = () => {
@@ -25,10 +25,11 @@ const LoginPage: React.FC = () => {
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth();
 
   // Handle authentication action (login or signup)
-  // ⭐ FIX: Explicitly type the `authPromise` parameter and its return structure ⭐
+  // ⭐ FIX: Explicitly type the `authPromise` parameter and caught `err` to satisfy strict ESLint/TS rules ⭐
   const handleAuthAction = useCallback(async (
-    // authPromise is expected to return { user: User } on success or { error: Error | string } on failure
-    authPromise: Promise<{ user?: import('firebase/auth').User; error?: Error | string }> 
+    // authPromise is expected to return { user: User } on success or { error: Error | string } on failure.
+    // The 'import('firebase/auth').User' ensures correct Firebase User type
+    authPromise: Promise<{ user?: import('firebase/auth').User; error?: Error | string }>
   ) => {
     setLoading(true);
     setError(null);
@@ -36,14 +37,14 @@ const LoginPage: React.FC = () => {
       const result = await authPromise;
 
       if (result.error) {
-        // ⭐ FIX: Safely access error message, handling string or Error objects ⭐
+        // Safely access error message, handling string or Error objects
         setError(typeof result.error === 'string' ? result.error : result.error.message || "An authentication error occurred.");
       } else if (result.user) {
         // AuthContext useEffect already handles redirection after login.
         console.log("Authentication successful, AuthContext will redirect.");
       }
     } catch (err: unknown) { // ⭐ FIX: Catch as 'unknown' for type safety ⭐
-      // ⭐ FIX: Safely convert unknown error to string for display ⭐
+      // Safely convert unknown error to string for display
       setError((err instanceof Error ? err.message : String(err)) || "An unexpected error occurred.");
     } finally {
       setLoading(false);
@@ -56,6 +57,7 @@ const LoginPage: React.FC = () => {
   }, [isLoginView]);
 
   // Effect to redirect if user is already logged in and on the login page
+  // (This is mostly a safeguard, as AuthContext handles most redirection)
   useEffect(() => {
     if (user && router && searchParams && pathname === '/login') {
       const redirect = searchParams.get('redirect');
