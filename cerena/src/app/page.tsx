@@ -1,7 +1,7 @@
 // src/app/page.tsx
 "use client";
 
-import React, { useState, useEffect } from 'react'; // ⭐ ADD useEffect here ⭐
+import React, { useState, useEffect } from 'react';
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -16,15 +16,19 @@ import {
   Languages,
   Code,
   Camera,
+  User, // For profile dropdown
+  Settings, // For profile dropdown
+  LogOut, // For profile dropdown
+  ChevronDown // For profile dropdown
 } from "lucide-react";
+import Link from "next/link"; // For navigation links
+import Image from 'next/image'; // ⭐ ADDED: Import Image for optimization ⭐
 import "@/styles/Homepage.css";
 import { useAuth } from "@/context/AuthContext"; // To get user status
-import { User, Settings, LogOut, ChevronDown } from "lucide-react"; // Icons for the dropdown
-import Link from "next/link"; // For navigation links
 
 interface Subject {
   name: string;
-  icon: React.ComponentType<any>;
+  icon: React.ElementType; // ⭐ MODIFIED: Use React.ElementType for icon type ⭐
   color: string;
   bgColor: string;
 }
@@ -32,31 +36,32 @@ interface Subject {
 const Homepage: React.FC = () => {
   const [showClassModal, setShowClassModal] = useState<boolean>(false);
   const [selectedSubject, setSelectedSubject] = useState<string>('');
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false); // Keep this state
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
 
   const router = useRouter();
-  const { user, logout } = useAuth(); // Keep this line// Get user and logout function from AuthContext
-   // ⭐ PLACE THE useEffect BLOCK HERE ⭐
-// Keep this useEffect as is
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    const target = event.target as HTMLElement;
-    if (
-      showProfileDropdown &&
-      !target.closest(".profile-dropdown-container-homepage")
-    ) {
-      setShowProfileDropdown(false);
+  const { user, logout } = useAuth(); // Get user and logout function from AuthContext
+
+  // Effect to close profile dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (
+        showProfileDropdown &&
+        !target.closest(".profile-dropdown-container-homepage")
+      ) {
+        setShowProfileDropdown(false);
+      }
+    };
+
+    if (showProfileDropdown) {
+      document.addEventListener('mousedown', handleClickOutside);
     }
-  };
 
-  if (showProfileDropdown) {
-    document.addEventListener('mousedown', handleClickOutside);
-  }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showProfileDropdown]);
 
-  return () => {
-    document.removeEventListener('mousedown', handleClickOutside);
-  };
-}, [showProfileDropdown]);
 
   const subjects: Subject[] = [
     {
@@ -121,10 +126,6 @@ useEffect(() => {
     },
   ];
 
-
-
-
-
   const handleSubjectClick = (subjectName: string): void => {
     setSelectedSubject(subjectName);
     setShowClassModal(true);
@@ -148,9 +149,9 @@ useEffect(() => {
         // If not logged in, go to login page with redirect param
         router.push(`/login?redirect=/${destination}`);
     }
-};
+  };
 
- return (
+  return (
     <div className="homepage-container">
       {/* Header Section */}
       <header className="header">
@@ -175,7 +176,13 @@ useEffect(() => {
                     >
                         <div className="profile-avatar-homepage">
                             {user && user.photoURL ? ( // Show user's photo if logged in
-                                <img src={user.photoURL} alt="User Avatar" className="profile-img-homepage" />
+                                <Image // ⭐ MODIFIED: Use Next.js Image component ⭐
+                                    src={user.photoURL}
+                                    alt="User Avatar"
+                                    className="profile-img-homepage"
+                                    width={32} // ⭐ ADD WIDTH AND HEIGHT ⭐
+                                    height={32} // Adjust these to match your CSS for .profile-img-homepage
+                                />
                             ) : (
                                 <User className="profile-icon-homepage" /> // Show generic icon if logged out
                             )}
@@ -216,7 +223,14 @@ useEffect(() => {
 
             <div className="logo-container">
               <div className="logo-wrapper">
-                <Brain className="logo-icon" />
+                {/* ⭐ MODIFIED: Replaced Brain icon with Image component for actual logo ⭐ */}
+                <Image
+                    src="/images/cerena-logo.png" // ⭐ Path to your actual logo image ⭐
+                    alt="Cerena Logo"
+                    className="logo-image" // You will need to define this class in Homepage.css
+                    width={50} // Adjust based on your logo's actual size and desired display
+                    height={50} // Adjust based on your logo's actual size and desired display
+                />
               </div>
             </div>
             <h1 className="main-title">
