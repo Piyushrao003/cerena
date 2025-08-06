@@ -23,22 +23,22 @@ import {
   Star,
   Award,
   Target,
-  LogOut,
-} from "lucide-react";
+  // Removed unused 'TrendingUp' icon
+  LogOut, // Added for logout button
+} from "lucide-react"; // ⭐ FIX: Removed 'TrendingUp' as it was unused ⭐
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
 import { db } from "@/lib/firebase";
 import {
   doc,
   getDoc,
-} from "firebase/firestore";
+} from "firebase/firestore"; // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
 import {
-  getRecentQuizResults,
-  getUsageSummary,
-  updateUserProfile, // Added for potential future use or if it was removed in previous step
-  updateUsageSummary, // Added for potential future use or if it was removed in previous step
+  getRecentQuizResults, // Used for fetching quiz data for aggregation
+  getUsageSummary, // Used for fetching usage stats
+  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
 } from "@/lib/firebase";
-import Image from 'next/image';
+import Image from 'next/image'; // Added for image optimization
 
 // Types for better type safety
 interface UserDataDisplay {
@@ -114,7 +114,7 @@ interface QuizDataDisplay {
   difficultyBreakdown: DifficultyBreakdown[];
 }
 
-// ⭐ FIX: NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state) ⭐
+// NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state)
 interface RecentChatSession {
   id: string;
   title: string;
@@ -431,9 +431,9 @@ const ProfilePage: React.FC = () => {
     };
 
     aggregateQuizData();
-  }, [authUser, authLoading, getRecentQuizResults, setQuizData]); // Added setQuizData to dependencies for ESLint compliance
+  }, [authUser, authLoading, getRecentQuizResults, setQuizData]);
 
-  // Effect 4: Fetch Recent Chat/Quiz Sessions for display
+  // Effect 5: Fetch Recent Chat/Quiz Sessions for display
   useEffect(() => {
     if (!authUser || authLoading) return;
 
@@ -452,7 +452,7 @@ const ProfilePage: React.FC = () => {
     fetchRecent();
   }, [authUser, authLoading, getRecentQuizResults, setRecentChats]);
 
-  // Utility functions with useCallback for performance
+  // --- Utility functions with useCallback for performance ---
   const getAchievementStars = useCallback(
     (solved: number, type = "problems") => {
       if (type === "problems") {
@@ -547,7 +547,7 @@ const ProfilePage: React.FC = () => {
       icon: Book,
       label: "Start New Study Session",
       color: "hover:bg-blue-50 hover:text-blue-700",
-      action: () => router.push('/'), // Redirect to homepage
+      action: () => router.push('/'),
     },
     {
       icon: Calendar,
