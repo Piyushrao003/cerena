@@ -1,0 +1,10 @@
+/* src/styles/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #f0f4f8;
+  color: #1e293b;
+  font-family: 'Inter', sans-serif;
+}
