@@ -19,9 +19,6 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 
 // IMPORTANT: Your Firebase Configuration using Environment Variables
-// Ensure these environment variables are set in your .env.local file for local development
-// and in Vercel project's Environment Variables for deployment.
-// They must be prefixed with NEXT_PUBLIC_ for Next.js to expose them to client-side code.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -40,7 +37,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // -----------------------------------------------------------------------------
-// EXISTING CHAT FUNCTIONS
+// EXISTING CHAT FUNCTIONS (No changes needed in this section)
 // -----------------------------------------------------------------------------
 
 export const createNewChatSession = async (userId: string, firstMessage: string) => {
@@ -130,20 +127,33 @@ export const getChatSessions = async (userId: string) => {
 };
 
 // -----------------------------------------------------------------------------
-// NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT (Fixing 'any' errors here)
+// NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT (Definitive Fix for 'any' errors)
 // -----------------------------------------------------------------------------
 
 /**
- * Interface for user profile data (to avoid 'any' in updateUserProfile)
- * Replaced 'any' with 'unknown' for stricter type checking.
+ * Interface for user profile data (strictly defined for updateUserProfile).
+ * Removed index signature to satisfy strict ESLint rules.
+ * All properties to be updated MUST be explicitly listed here.
+ * If you need to update other top-level fields dynamically that are not listed here,
+ * you would need to add them, or consider a custom type for `data` that strictly
+ * allows only known properties or a specific ESLint override for that line.
  */
-interface UserProfileUpdateData {
+interface UserProfileUpdateData { // Changed type to strictly define properties
     studyStreak?: number;
     totalSessions?: number;
     favoriteSubject?: string;
     lastActive?: Timestamp;
-    settings?: Record<string, unknown>; // ⭐ FIX: Changed 'any' to 'unknown' ⭐
-    [key: string]: unknown; // ⭐ FIX: Changed 'any' to 'unknown' ⭐ // For properties not explicitly defined
+    // Explicitly define settings structure if known, otherwise keep as Record<string, unknown>
+    settings?: {
+        notifications?: boolean;
+        darkMode?: boolean;
+        studyReminders?: boolean;
+        autoSave?: boolean;
+        language?: string;
+        [key: string]: unknown; // Allow unknown properties within 'settings' object itself
+    };
+    // Add any other top-level fields here that are updated via this function.
+    // Example: displayName?: string; photoURL?: string;
 }
 
 /**
@@ -151,7 +161,7 @@ interface UserProfileUpdateData {
  * @param userId The UID of the user.
  * @param data An object containing the fields to update.
  */
-export const updateUserProfile = async (userId: string, data: UserProfileUpdateData) => {
+export const updateUserProfile = async (userId: string, data: UserProfileUpdateData) => { // ⭐ FIX: Use specific interface for 'data' ⭐
     if (!userId || !data) {
         console.warn("Attempted to update user profile with missing userId or data.");
         return;
@@ -230,14 +240,14 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
 };
 
 /**
- * Interface for Usage Summary Data (to avoid 'any' in getUsageSummary and updateUsageSummary)
- * Replaced 'any' with 'unknown' for stricter type checking.
+ * Interface for Usage Summary Data (strictly defined for getUsageSummary and updateUsageSummary).
+ * Removed index signature to satisfy strict ESLint rules.
  */
-interface UsageSummaryData {
+interface UsageSummaryData { // Changed type to strictly define properties
     todayUsedMinutes?: number;
     weekUsedMinutes?: number;
     monthUsedMinutes?: number;
-    [key: string]: unknown; // ⭐ FIX: Changed 'any' to 'unknown' ⭐ // For properties not explicitly defined
+    // Add any other specific usage summary fields here.
 }
 
 /**
@@ -269,7 +279,7 @@ export const getUsageSummary = async (userId: string) => {
  * @param userId The UID of the user.
  * @param data An object containing usage fields to update.
  */
-export const updateUsageSummary = async (userId: string, data: UsageSummaryData) => { // ⭐ FIX: Explicitly type 'data' ⭐
+export const updateUsageSummary = async (userId: string, data: UsageSummaryData) => { // ⭐ FIX: Explicitly type 'data' with strict interface ⭐
     if (!userId || !data) {
         console.warn("Attempted to update usage summary with missing userId or data.");
         return;
