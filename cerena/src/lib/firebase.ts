@@ -13,34 +13,16 @@ import {
   serverTimestamp,
   doc,
   setDoc,
-  updateDoc,
+  // updateDoc, // ⭐ REMOVED: This import is not directly used in the functions below, setDoc({ merge: true }) is used instead. ⭐
   getDoc,
   limit
 } from "firebase/firestore";
 import { v4 as uuidv4 } from 'uuid';
 
-// ⭐ IMPORTANT: Use non-NEXT_PUBLIC_ prefixed variables for server-side logic in API routes ⭐
-// These will be securely loaded by your serverless functions.
-// For client-side code (like your React components), you will still use NEXT_PUBLIC_ prefixed ones.
-// However, since firebase.ts is imported by client-side code (AuthContext), we need to keep NEXT_PUBLIC_.
-//
-// CONFLICT NOTE: Because `firebase.ts` is imported by `AuthContext.tsx` (a client component),
-// `firebaseConfig` MUST use `NEXT_PUBLIC_` prefixed environment variables.
-// If your API routes needed *different* Firebase credentials that are strictly server-only,
-// you would initialize Firebase *again* directly within those API routes,
-// using their server-only environment variables.
-//
-// For your current setup, keeping NEXT_PUBLIC_ is necessary because `firebase.ts` is shared.
-// The security for API keys depends on how you configure them in your deployment platform (e.g., Vercel).
-// Vercel itself handles `NEXT_PUBLIC_` correctly: they are made available in the browser bundle.
-// Non-`NEXT_PUBLIC_` variables are *not* exposed to the browser.
-//
-// Given your current project structure where `firebase.ts` is a single source for both client and serverless API routes,
-// keeping `NEXT_PUBLIC_` is the correct way to ensure Firebase initializes on the client.
-//
-// If you had a completely separate Firebase admin SDK setup for purely backend operations (e.g., in a Cloud Function),
-// then you'd use non-NEXT_PUBLIC_ variables there.
-
+// ⭐ IMPORTANT: Your Firebase Configuration using Environment Variables ⭐
+// Ensure these environment variables are set in your .env.local file for local development
+// and in Vercel project's Environment Variables for deployment.
+// They must be prefixed with NEXT_PUBLIC_ for Next.js to expose them to client-side code.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -48,10 +30,14 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID // Optional
 };
 
+// Initialize Firebase App
+// This prevents re-initialization errors during Next.js development (hot reloading)
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+
+// Get Firebase service instances (Auth and Firestore)
 const auth = getAuth(app);
 const db = getFirestore(app);
 
@@ -77,7 +63,7 @@ export const createNewChatSession = async (userId: string, firstMessage: string)
 
         console.log(`New chat session created for user ${userId} with ID: ${customChatId}`);
         return customChatId;
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error creating new chat session:", error);
         return null;
     }
@@ -95,7 +81,7 @@ export const saveChatMessage = async (userId: string, chatId: string, message: {
       timestamp: serverTimestamp() // Firestore-generated timestamp
     });
     console.log(`Message saved to chat ${chatId} for user ${userId}.`);
-  } catch (error) {
+  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
     console.error("Error saving chat message: ", error);
   }
 };
@@ -119,7 +105,7 @@ export const getChatHistory = async (userId: string, chatId: string) => {
         timestamp: (data.timestamp as Timestamp)?.toDate() || new Date() // Convert Firestore Timestamp to JS Date
       };
     });
-  } catch (error) {
+  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
     console.error("Error getting chat history: ", error);
     return []; // Return empty array on error
   }
@@ -139,7 +125,7 @@ export const getChatSessions = async (userId: string) => {
       id: doc.id,
       title: doc.data().title || 'Untitled Chat', // Use existing title or default
     }));
-  } catch (error) {
+  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
     console.error("Error getting chat sessions:", error);
     return []; // Return empty array on error
   }
@@ -173,7 +159,7 @@ export const updateUserProfile = async (userId: string, data: {
         // setDoc with { merge: true } updates fields without overwriting the entire document
         await setDoc(userDocRef, data, { merge: true });
         console.log(`User profile for ${userId} updated successfully.`);
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error updating user profile:", error);
     }
 };
@@ -203,7 +189,7 @@ export const saveQuizResult = async (userId: string, quizResult: {
         });
         console.log(`Quiz result for ${userId} saved with ID: ${docRef.id}`);
         return docRef.id;
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error saving quiz result:", error);
         return null;
     }
@@ -236,7 +222,7 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
                 timestamp: (data.timestamp as Timestamp)?.toDate() || new Date() // Convert Firestore Timestamp to JS Date
             };
         });
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error getting recent quiz results:", error);
         return [];
     }
@@ -266,7 +252,7 @@ export const getUsageSummary = async (userId: string) => {
         } else {
             return null; // Document does not exist yet
         }
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error fetching usage summary:", error);
         return null;
     }
@@ -292,7 +278,7 @@ export const updateUsageSummary = async (userId: string, data: {
         const usageDocRef = doc(db, "users", userId, "usageSummary");
         await setDoc(usageDocRef, data, { merge: true }); // Use merge: true to update specific fields
         console.log(`Usage summary for ${userId} updated successfully.`);
-    } catch (error) {
+    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error updating usage summary:", error);
     }
 };
