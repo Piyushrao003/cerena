@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation"; // Added for navigation
+import { useRouter } from "next/navigation";
 import {
   Settings,
   MessageCircle,
@@ -23,21 +23,19 @@ import {
   Star,
   Award,
   Target,
-  TrendingUp, // Keep this if used elsewhere, or remove if truly unused
   LogOut, // Added for logout button
-} from "lucide-react";
+} from "lucide-react"; // Removed TrendingUp as it was unused
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
-import { db } from "@/lib/firebase"; // Assumed db is your Firestore instance
+import { db } from "@/lib/firebase";
 import {
-  // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
   doc,
   getDoc,
-} from "firebase/firestore";
+} from "firebase/firestore"; // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
 import {
-  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
   getRecentQuizResults, // Used for fetching quiz data for aggregation
   getUsageSummary, // Used for fetching usage stats
+  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
 } from "@/lib/firebase";
 import Image from 'next/image'; // Added for image optimization
 
@@ -51,8 +49,7 @@ interface UserDataDisplay {
   studyStreak: number;
   totalSessions: number;
   favoriteSubject: string;
-  // If you decide to fetch settings directly into displayUser, add it here:
-  settings?: SettingsDisplay;
+  settings?: SettingsDisplay; // Added settings to displayUser
 }
 
 interface UsageStats {
@@ -66,7 +63,7 @@ interface UsageStats {
 
 interface SettingsDisplay {
   notifications: boolean;
-  darkMode: boolean; // Keeping this property even if not displayed
+  darkMode: boolean;
   studyReminders: boolean;
   autoSave: boolean;
   language: string;
@@ -116,57 +113,67 @@ interface QuizDataDisplay {
   difficultyBreakdown: DifficultyBreakdown[];
 }
 
+// ⭐ NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error) ⭐
+interface RecentChatSession {
+  id: string;
+  title: string;
+  date: string; // Stored as string, e.g., from toLocaleString()
+  subject: string;
+  progress: number;
+  difficulty: string;
+}
+
+
 const ProfilePage: React.FC = () => {
-  // AuthContext provides user, loading status, and logout function
   const { user: authUser, loading: authLoading, logout } = useAuth();
-  const router = useRouter(); // For navigation
-  
-  // State for the consolidated user data to display in the UI
+  const router = useRouter();
+
   const [displayUser, setDisplayUser] = useState<UserDataDisplay | null>(null);
 
-  // State for usage statistics
   const [usageStats, setUsageStats] = useState<UsageStats>({
-    dailyLimit: 120, // Default limit
-    weeklyLimit: 600, // Default limit
-    monthlyLimit: 2400, // Default limit
+    dailyLimit: 120,
+    weeklyLimit: 600,
+    monthlyLimit: 2400,
     todayUsed: 0,
     weekUsed: 0,
     monthUsed: 0,
   });
 
-  // State for settings modal visibility and settings values
+  // Effect 1: Fetch Usage Statistics from Firestore
+  useEffect(() => {
+    if (!authUser || authLoading) return;
+
+    const fetchStats = async () => {
+      const summary = await getUsageSummary(authUser.uid);
+      if (summary) {
+        setUsageStats((prev) => ({
+          ...prev,
+          todayUsed: summary.todayUsedMinutes || 0,
+          weekUsed: summary.weekUsedMinutes || 0,
+          monthUsed: summary.monthUsedMinutes || 0,
+        }));
+      }
+    };
+    fetchStats();
+  }, [authUser, authLoading]);
+
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState<SettingsDisplay>({
     notifications: true,
-    darkMode: false, // This will not have an effect if you removed the dark mode logic
+    darkMode: false,
     studyReminders: true,
     autoSave: true,
     language: "English",
   });
 
-  // State for avatar animation and progress report modal visibility
   const [isAnimating, setIsAnimating] = useState(false);
   const [showProgressReport, setShowProgressReport] = useState(false);
 
-  // State for quiz data aggregation
-  const [quizData, setQuizData] = useState<QuizDataDisplay>({
-    weeklyScores: [],
-    monthlyProgress: [],
-    subjectPerformance: [],
-    difficultyBreakdown: [],
-  });
-
-  // State for recent chat/quiz sessions for display
-  const [recentChats, setRecentChats] = useState<any[]>([]); // Using any[] for now for simplicity, ideally define a type
-
-  // --- Effects ---
-
-  // Effect 1: Fetch User Profile Data from Firestore and populate displayUser
+  // Effect 2: Fetch User Profile Data from Firestore and populate displayUser
   useEffect(() => {
-    if (authLoading) return; // Wait until Firebase auth state is completely known
+    if (authLoading) return;
 
     if (authUser) {
-      // Initialize displayUser with data from authUser (Firebase Auth) as a fallback/initial value
       const initialDisplayUser: UserDataDisplay = {
         name: authUser.displayName || authUser.email || "Guest",
         email: authUser.email || "N/A",
@@ -176,15 +183,14 @@ const ProfilePage: React.FC = () => {
         )
           ? "google"
           : "manual",
-        joinDate: "Loading...", // Placeholder for Firestore data
-        studyStreak: 0, // Placeholder for Firestore data
-        totalSessions: 0, // Placeholder for Firestore data
-        favoriteSubject: "Loading...", // Placeholder for Firestore data
+        joinDate: "Loading...",
+        studyStreak: 0,
+        totalSessions: 0,
+        favoriteSubject: "Loading...",
         settings: settings, // Initial settings state value (can be overridden by Firestore)
       };
       setDisplayUser(initialDisplayUser);
 
-      // Fetch additional user data from Firestore (db)
       const fetchUserDoc = async () => {
         try {
           const userDocRef = doc(db, "users", authUser.uid);
@@ -193,7 +199,7 @@ const ProfilePage: React.FC = () => {
           if (docSnap.exists()) {
             const data = docSnap.data();
             setDisplayUser((prev) => ({
-              ...prev!, // Use prev! because we know it's set just above
+              ...prev!,
               joinDate: data.createdAt
                 ? new Date(data.createdAt.toDate()).toLocaleDateString(
                     "en-IN",
@@ -207,7 +213,7 @@ const ProfilePage: React.FC = () => {
                 data.displayName ||
                 authUser.displayName ||
                 authUser.email ||
-                "Guest", // Firestore data takes precedence if available
+                "Guest",
               email: data.email || authUser.email || "N/A",
               loginMethod: data.loginMethod || initialDisplayUser.loginMethod,
               settings: data.settings || initialDisplayUser.settings, // Fetch settings if stored in Firestore
@@ -228,28 +234,17 @@ const ProfilePage: React.FC = () => {
       };
       fetchUserDoc();
     } else {
-      // User is logged out, clear displayUser
       setDisplayUser(null);
     }
-  }, [authUser, authLoading, settings]); // Added 'settings' to dependencies to avoid stale closure for initialDisplayUser.settings
+  }, [authUser, authLoading, settings]);
 
-  // Effect 2: Fetch Usage Statistics from Firestore
-  useEffect(() => {
-    if (!authUser || authLoading) return;
-
-    const fetchStats = async () => {
-      const summary = await getUsageSummary(authUser.uid);
-      if (summary) {
-        setUsageStats((prev) => ({
-          ...prev,
-          todayUsed: summary.todayUsedMinutes || 0,
-          weekUsed: summary.weekUsedMinutes || 0,
-          monthUsed: summary.monthUsedMinutes || 0,
-        }));
-      }
-    };
-    fetchStats();
-  }, [authUser, authLoading]);
+  // State for quiz data aggregation
+  const [quizData, setQuizData] = useState<QuizDataDisplay>({
+    weeklyScores: [],
+    monthlyProgress: [],
+    subjectPerformance: [],
+    difficultyBreakdown: [],
+  });
 
   // Effect 3: Fetch Quiz Data for Aggregation (Weekly Scores, Subject Perf, etc.)
   useEffect(() => {
@@ -437,16 +432,17 @@ const ProfilePage: React.FC = () => {
     aggregateQuizData();
   }, [authUser, authLoading]);
 
-  // Effect 4: Fetch Recent Chat/Quiz Sessions for display
+  // Effect 5: Fetch Recent Chat/Quiz Sessions for display
   useEffect(() => {
     if (!authUser || authLoading) return;
 
     const fetchRecent = async () => {
       const fetchedQuizzes = await getRecentQuizResults(authUser.uid, 5); // Get last 5 quizzes
+      // ⭐ MODIFIED: Explicitly type mappedSessions ⭐
       const mappedSessions: RecentChatSession[] = fetchedQuizzes.map((quiz) => ({
         id: quiz.id,
         title: `${quiz.subject} Quiz`,
-        date: quiz.timestamp.toLocaleString(),
+        date: quiz.timestamp.toLocaleString(), // Use toLocaleString() for date display
         subject: quiz.subject,
         progress: Math.round((quiz.score / quiz.totalQuestions) * 100),
         difficulty: quiz.difficulty,
@@ -454,7 +450,7 @@ const ProfilePage: React.FC = () => {
       setRecentChats(mappedSessions);
     };
     fetchRecent();
-  }, [authUser, authLoading]); // Added getRecentQuizResults to dependencies (ESLint preference)
+  }, [authUser, authLoading, getRecentQuizResults]); // getRecentQuizResults is a stable import, included for ESLint preference.
 
   // --- Utility functions with useCallback for performance ---
   const getAchievementStars = useCallback(
@@ -1539,7 +1535,7 @@ const ProfilePage: React.FC = () => {
                         <span>Delete Account</span>
                         <X className="privacy-action-icon" />
                       </button>
-                      {/* ⭐ ADDED: Logout button in Settings Modal ⭐ */}
+                      {/* Logout button in Settings Modal */}
                       <button
                         onClick={logout} // Use the logout function from useAuth
                         className="privacy-action-button danger logout-button-settings"
@@ -1581,4 +1577,4 @@ const ProfilePage: React.FC = () => {
   );
 };
 
-export default ProfilePage;
+export default QuizPage;
