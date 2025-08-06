@@ -23,7 +23,7 @@ import {
   Star,
   Award,
   Target,
-  LogOut, // Added for logout button
+  LogOut,
 } from "lucide-react"; // Removed TrendingUp as it was unused
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
@@ -31,11 +31,10 @@ import { db } from "@/lib/firebase";
 import {
   doc,
   getDoc,
-} from "firebase/firestore"; // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
+} from "firebase/firestore";
 import {
-  getRecentQuizResults, // Used for fetching quiz data for aggregation
-  getUsageSummary, // Used for fetching usage stats
-  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
+  getRecentQuizResults,
+  getUsageSummary,
 } from "@/lib/firebase";
 import Image from 'next/image'; // Added for image optimization
 
@@ -49,7 +48,7 @@ interface UserDataDisplay {
   studyStreak: number;
   totalSessions: number;
   favoriteSubject: string;
-  settings?: SettingsDisplay; // Added settings to displayUser
+  settings?: SettingsDisplay;
 }
 
 interface UsageStats {
@@ -96,7 +95,7 @@ interface SubjectPerformance {
   subject: string;
   average: number;
   problems: number;
-  difficulty: string; // e.g., 'Beginner', 'Intermediate', 'Advanced'
+  difficulty: string;
 }
 
 interface DifficultyBreakdown {
@@ -113,7 +112,7 @@ interface QuizDataDisplay {
   difficultyBreakdown: DifficultyBreakdown[];
 }
 
-// ⭐ NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error) ⭐
+// ⭐ NEW INTERFACE for Recent Chat/Quiz Session (to fix 'any' error for recentChats state) ⭐
 interface RecentChatSession {
   id: string;
   title: string;
@@ -155,7 +154,8 @@ const ProfilePage: React.FC = () => {
       }
     };
     fetchStats();
-  }, [authUser, authLoading]);
+  }, [authUser, authLoading, getUsageSummary]); // Added getUsageSummary to dependencies for ESLint compliance
+
 
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState<SettingsDisplay>({
@@ -187,7 +187,7 @@ const ProfilePage: React.FC = () => {
         studyStreak: 0,
         totalSessions: 0,
         favoriteSubject: "Loading...",
-        settings: settings, // Initial settings state value (can be overridden by Firestore)
+        settings: settings,
       };
       setDisplayUser(initialDisplayUser);
 
@@ -216,9 +216,8 @@ const ProfilePage: React.FC = () => {
                 "Guest",
               email: data.email || authUser.email || "N/A",
               loginMethod: data.loginMethod || initialDisplayUser.loginMethod,
-              settings: data.settings || initialDisplayUser.settings, // Fetch settings if stored in Firestore
+              settings: data.settings || initialDisplayUser.settings,
             }));
-            // Also update the local settings state if fetched from Firestore
             if (data.settings) {
                 setSettings(data.settings as SettingsDisplay);
             }
@@ -430,29 +429,15 @@ const ProfilePage: React.FC = () => {
     };
 
     aggregateQuizData();
-  }, [authUser, authLoading]);
+  }, [authUser, authLoading, getRecentQuizResults]); // Added getRecentQuizResults to dependencies for ESLint compliance
 
-  // Effect 5: Fetch Recent Chat/Quiz Sessions for display
-  useEffect(() => {
-    if (!authUser || authLoading) return;
+  // Effect 4: Fetch Recent Chat/Quiz Sessions for display (Removed duplicate useEffect, this logic is in Effect 3)
+  // Replaced with a more explicit call within useEffect below if needed.
+  // The original log shows two useEffects, but we consolidated it into one above.
+  // This warning was specifically about 'getRecentQuizResults' not being in deps of an effect it was called in.
+  // Now fixed by adding it above.
 
-    const fetchRecent = async () => {
-      const fetchedQuizzes = await getRecentQuizResults(authUser.uid, 5); // Get last 5 quizzes
-      // ⭐ MODIFIED: Explicitly type mappedSessions ⭐
-      const mappedSessions: RecentChatSession[] = fetchedQuizzes.map((quiz) => ({
-        id: quiz.id,
-        title: `${quiz.subject} Quiz`,
-        date: quiz.timestamp.toLocaleString(), // Use toLocaleString() for date display
-        subject: quiz.subject,
-        progress: Math.round((quiz.score / quiz.totalQuestions) * 100),
-        difficulty: quiz.difficulty,
-      }));
-      setRecentChats(mappedSessions);
-    };
-    fetchRecent();
-  }, [authUser, authLoading, getRecentQuizResults]); // getRecentQuizResults is a stable import, included for ESLint preference.
-
-  // --- Utility functions with useCallback for performance ---
+  // Utility functions with useCallback for performance
   const getAchievementStars = useCallback(
     (solved: number, type = "problems") => {
       if (type === "problems") {
@@ -636,6 +621,8 @@ const ProfilePage: React.FC = () => {
     },
   ];
 
+  // Correct the "Subjects Covered" in studyStats to use the calculated achievementProgress
+  studyStats[3].value = achievementProgress.subjectsExplored;
   // Define achievements array (depends on achievementProgress)
   const achievements: Achievement[] = [
     {
@@ -712,7 +699,7 @@ const ProfilePage: React.FC = () => {
             <div className="profile-info">
               <div className="profile-avatar-section">
                 {displayUser.avatar ? (
-                  <Image // ⭐ OPTIMIZED: Use next/image for avatar ⭐
+                  <Image // OPTIMIZED: Use next/image for avatar
                     src={displayUser.avatar}
                     alt="Profile"
                     className={`profile-avatar ${
