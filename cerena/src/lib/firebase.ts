@@ -132,28 +132,31 @@ export const getChatSessions = async (userId: string) => {
 
 /**
  * Interface for user profile data (strictly defined for updateUserProfile).
- * Removed index signature to satisfy strict ESLint rules.
  * All properties to be updated MUST be explicitly listed here.
- * If you need to update other top-level fields dynamically that are not listed here,
- * you would need to add them, or consider a custom type for `data` that strictly
- * allows only known properties or a specific ESLint override for that line.
+ * Removed index signature to avoid @typescript-eslint/no-explicit-any.
  */
-interface UserProfileUpdateData { // Changed type to strictly define properties
+interface UserProfileUpdateData {
     studyStreak?: number;
     totalSessions?: number;
     favoriteSubject?: string;
     lastActive?: Timestamp;
-    // Explicitly define settings structure if known, otherwise keep as Record<string, unknown>
+    // Explicitly define settings structure
     settings?: {
         notifications?: boolean;
         darkMode?: boolean;
         studyReminders?: boolean;
         autoSave?: boolean;
         language?: string;
-        [key: string]: unknown; // Allow unknown properties within 'settings' object itself
+        // If settings object has other dynamic properties, they must be added here as well,
+        // or ensure this sub-object's type is handled with less strictness by ESLint/TypeScript.
+        // For example, if you need truly dynamic keys within settings:
+        // [key: string]: unknown; // But this might be flagged if ESLint is extremely strict.
     };
-    // Add any other top-level fields here that are updated via this function.
-    // Example: displayName?: string; photoURL?: string;
+    // Add other top-level fields that are updated via this function explicitly here:
+    displayName?: string;
+    photoURL?: string;
+    email?: string;
+    loginMethod?: 'manual' | 'google' | 'unknown';
 }
 
 /**
@@ -161,7 +164,7 @@ interface UserProfileUpdateData { // Changed type to strictly define properties
  * @param userId The UID of the user.
  * @param data An object containing the fields to update.
  */
-export const updateUserProfile = async (userId: string, data: UserProfileUpdateData) => { // ⭐ FIX: Use specific interface for 'data' ⭐
+export const updateUserProfile = async (userId: string, data: UserProfileUpdateData) => { // ⭐ FIX: Explicitly type 'data' with strict interface ⭐
     if (!userId || !data) {
         console.warn("Attempted to update user profile with missing userId or data.");
         return;
@@ -224,7 +227,7 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
         return querySnapshot.docs.map(doc => {
             const data = doc.data();
             return {
-                id: doc.id,
+                id: data.id, // Ensure ID is extracted if needed
                 score: data.score,
                 totalQuestions: data.totalQuestions,
                 subject: data.subject,
@@ -243,7 +246,7 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
  * Interface for Usage Summary Data (strictly defined for getUsageSummary and updateUsageSummary).
  * Removed index signature to satisfy strict ESLint rules.
  */
-interface UsageSummaryData { // Changed type to strictly define properties
+interface UsageSummaryData {
     todayUsedMinutes?: number;
     weekUsedMinutes?: number;
     monthUsedMinutes?: number;
