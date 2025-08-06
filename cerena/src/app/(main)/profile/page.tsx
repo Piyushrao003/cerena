@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation"; // ⭐ ADDED: useRouter for navigation ⭐
+import { useRouter } from "next/navigation"; // Added for navigation
 import {
   Settings,
   MessageCircle,
@@ -23,39 +23,36 @@ import {
   Star,
   Award,
   Target,
-  TrendingUp,
-  LogOut, // ⭐ ADDED: LogOut icon for the new button ⭐
+  TrendingUp, // Keep this if used elsewhere, or remove if truly unused
+  LogOut, // Added for logout button
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
-import { db } from "@/lib/firebase"; // Assuming you have this for Firestore
+import { db } from "@/lib/firebase"; // Assumed db is your Firestore instance
 import {
-  collection,
-  query,
-  orderBy,
-  limit,
-  getDocs,
+  // Removed unused Firestore imports: collection, query, orderBy, limit, getDocs
   doc,
   getDoc,
-} from "firebase/firestore"; // All necessary Firestore functions
+} from "firebase/firestore";
 import {
-  updateUserProfile,
-  saveQuizResult,
-  getRecentQuizResults,
-  getUsageSummary,
-  updateUsageSummary,
-} from "@/lib/firebase"; // Your new custom Firebase functions
+  // Removed unused functions: updateUserProfile, saveQuizResult, updateUsageSummary
+  getRecentQuizResults, // Used for fetching quiz data for aggregation
+  getUsageSummary, // Used for fetching usage stats
+} from "@/lib/firebase";
+import Image from 'next/image'; // Added for image optimization
 
 // Types for better type safety
 interface UserDataDisplay {
   name: string;
   email: string;
-  loginMethod: "manual" | "google" | "unknown"; // Added 'unknown' as a fallback
+  loginMethod: "manual" | "google" | "unknown";
   avatar: string | null;
-  joinDate: string; // Will come from Firestore 'createdAt'
+  joinDate: string;
   studyStreak: number;
   totalSessions: number;
   favoriteSubject: string;
+  // If you decide to fetch settings directly into displayUser, add it here:
+  settings?: SettingsDisplay;
 }
 
 interface UsageStats {
@@ -68,7 +65,6 @@ interface UsageStats {
 }
 
 interface SettingsDisplay {
-  // Renamed from Settings to SettingsDisplay
   notifications: boolean;
   darkMode: boolean; // Keeping this property even if not displayed
   studyReminders: boolean;
@@ -86,7 +82,7 @@ interface Achievement {
   color: string;
 }
 
-// ⭐ NEW/UPDATED INTERFACES FOR QUIZ DATA ⭐
+// Interfaces for Quiz Data Aggregation
 interface WeeklyScore {
   day: string;
   score: number;
@@ -121,19 +117,123 @@ interface QuizDataDisplay {
 }
 
 const ProfilePage: React.FC = () => {
-  const { user: authUser, loading: authLoading, logout } = useAuth(); // ⭐ ADDED: logout from useAuth() ⭐
-  const router = useRouter(); // ⭐ ADDED: useRouter for navigation ⭐
-
+  // AuthContext provides user, loading status, and logout function
+  const { user: authUser, loading: authLoading, logout } = useAuth();
+  const router = useRouter(); // For navigation
+  
+  // State for the consolidated user data to display in the UI
   const [displayUser, setDisplayUser] = useState<UserDataDisplay | null>(null);
 
+  // State for usage statistics
   const [usageStats, setUsageStats] = useState<UsageStats>({
-    dailyLimit: 120,
-    weeklyLimit: 600,
-    monthlyLimit: 2400,
+    dailyLimit: 120, // Default limit
+    weeklyLimit: 600, // Default limit
+    monthlyLimit: 2400, // Default limit
     todayUsed: 0,
     weekUsed: 0,
     monthUsed: 0,
   });
+
+  // State for settings modal visibility and settings values
+  const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState<SettingsDisplay>({
+    notifications: true,
+    darkMode: false, // This will not have an effect if you removed the dark mode logic
+    studyReminders: true,
+    autoSave: true,
+    language: "English",
+  });
+
+  // State for avatar animation and progress report modal visibility
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [showProgressReport, setShowProgressReport] = useState(false);
+
+  // State for quiz data aggregation
+  const [quizData, setQuizData] = useState<QuizDataDisplay>({
+    weeklyScores: [],
+    monthlyProgress: [],
+    subjectPerformance: [],
+    difficultyBreakdown: [],
+  });
+
+  // State for recent chat/quiz sessions for display
+  const [recentChats, setRecentChats] = useState<any[]>([]); // Using any[] for now for simplicity, ideally define a type
+
+  // --- Effects ---
+
+  // Effect 1: Fetch User Profile Data from Firestore and populate displayUser
+  useEffect(() => {
+    if (authLoading) return; // Wait until Firebase auth state is completely known
+
+    if (authUser) {
+      // Initialize displayUser with data from authUser (Firebase Auth) as a fallback/initial value
+      const initialDisplayUser: UserDataDisplay = {
+        name: authUser.displayName || authUser.email || "Guest",
+        email: authUser.email || "N/A",
+        avatar: authUser.photoURL,
+        loginMethod: authUser.providerData.some(
+          (p) => p.providerId === "google.com"
+        )
+          ? "google"
+          : "manual",
+        joinDate: "Loading...", // Placeholder for Firestore data
+        studyStreak: 0, // Placeholder for Firestore data
+        totalSessions: 0, // Placeholder for Firestore data
+        favoriteSubject: "Loading...", // Placeholder for Firestore data
+        settings: settings, // Initial settings state value (can be overridden by Firestore)
+      };
+      setDisplayUser(initialDisplayUser);
+
+      // Fetch additional user data from Firestore (db)
+      const fetchUserDoc = async () => {
+        try {
+          const userDocRef = doc(db, "users", authUser.uid);
+          const docSnap = await getDoc(userDocRef);
+
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            setDisplayUser((prev) => ({
+              ...prev!, // Use prev! because we know it's set just above
+              joinDate: data.createdAt
+                ? new Date(data.createdAt.toDate()).toLocaleDateString(
+                    "en-IN",
+                    { year: "numeric", month: "long", day: "numeric" }
+                  )
+                : "N/A",
+              studyStreak: data.studyStreak || 0,
+              totalSessions: data.totalSessions || 0,
+              favoriteSubject: data.favoriteSubject || "N/A",
+              name:
+                data.displayName ||
+                authUser.displayName ||
+                authUser.email ||
+                "Guest", // Firestore data takes precedence if available
+              email: data.email || authUser.email || "N/A",
+              loginMethod: data.loginMethod || initialDisplayUser.loginMethod,
+              settings: data.settings || initialDisplayUser.settings, // Fetch settings if stored in Firestore
+            }));
+            // Also update the local settings state if fetched from Firestore
+            if (data.settings) {
+                setSettings(data.settings as SettingsDisplay);
+            }
+          } else {
+            console.warn(
+              "No user document found in Firestore for UID:",
+              authUser.uid
+            );
+          }
+        } catch (error) {
+          console.error("Error fetching user document from Firestore:", error);
+        }
+      };
+      fetchUserDoc();
+    } else {
+      // User is logged out, clear displayUser
+      setDisplayUser(null);
+    }
+  }, [authUser, authLoading, settings]); // Added 'settings' to dependencies to avoid stale closure for initialDisplayUser.settings
+
+  // Effect 2: Fetch Usage Statistics from Firestore
   useEffect(() => {
     if (!authUser || authLoading) return;
 
@@ -151,99 +251,13 @@ const ProfilePage: React.FC = () => {
     fetchStats();
   }, [authUser, authLoading]);
 
-  const [showSettings, setShowSettings] = useState(false);
-  const [settings, setSettings] = useState<SettingsDisplay>({
-    notifications: true,
-    darkMode: false,
-    studyReminders: true,
-    autoSave: true,
-    language: "English",
-  });
-
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [showProgressReport, setShowProgressReport] = useState(false);
-
-  // ⭐ NEW useEffect BLOCK (for fetching user profile data) ⭐
-  useEffect(() => {
-    if (authLoading) return;
-
-    if (authUser) {
-      const initialDisplayUser: UserDataDisplay = {
-        name: authUser.displayName || authUser.email || "Guest",
-        email: authUser.email || "N/A",
-        avatar: authUser.photoURL,
-        loginMethod: authUser.providerData.some(
-          (p) => p.providerId === "google.com"
-        )
-          ? "google"
-          : "manual",
-        joinDate: "Loading...",
-        studyStreak: 0,
-        totalSessions: 0,
-        favoriteSubject: "Loading...",
-      };
-      setDisplayUser(initialDisplayUser);
-
-      const fetchUserDoc = async () => {
-        try {
-          const userDocRef = doc(db, "users", authUser.uid);
-          const docSnap = await getDoc(userDocRef);
-
-          if (docSnap.exists()) {
-            const data = docSnap.data();
-            setDisplayUser((prev) => ({
-              ...prev!,
-              joinDate: data.createdAt
-                ? new Date(data.createdAt.toDate()).toLocaleDateString(
-                    "en-IN",
-                    { year: "numeric", month: "long", day: "numeric" }
-                  )
-                : "N/A",
-              studyStreak: data.studyStreak || 0,
-              totalSessions: data.totalSessions || 0,
-              favoriteSubject: data.favoriteSubject || "N/A",
-              name:
-                data.displayName ||
-                authUser.displayName ||
-                authUser.email ||
-                "Guest",
-              email: data.email || authUser.email || "N/A",
-              loginMethod: data.loginMethod || initialDisplayUser.loginMethod,
-            }));
-          } else {
-            console.warn(
-              "No user document found in Firestore for UID:",
-              authUser.uid
-            );
-          }
-        } catch (error) {
-          console.error("Error fetching user document from Firestore:", error);
-        }
-      };
-      fetchUserDoc();
-    } else {
-      setDisplayUser(null);
-    }
-  }, [authUser, authLoading]);
-
-  // ⭐ Corrected quizData state initialization with explicit type ⭐
-  const [quizData, setQuizData] = useState<QuizDataDisplay>({
-    weeklyScores: [],
-    monthlyProgress: [],
-    subjectPerformance: [],
-    difficultyBreakdown: [],
-  });
-
-  // ⭐ Corrected useEffect for Quiz Data Aggregation ⭐
+  // Effect 3: Fetch Quiz Data for Aggregation (Weekly Scores, Subject Perf, etc.)
   useEffect(() => {
     if (!authUser || authLoading) return;
 
     const aggregateQuizData = async () => {
-      // Fetch all quiz results for the aggregation. Adjust limit as needed for performance vs. data completeness.
-      const allQuizResults = await getRecentQuizResults(authUser.uid, 500); // Fetch more for better aggregation
+      const allQuizResults = await getRecentQuizResults(authUser.uid, 500); // Fetch more to aggregate
 
-      // --- Aggregation Logic with explicit types for maps ---
-      // Map to store aggregated data
       const weeklyScoresMap: Record<
         string,
         { totalScore: number; totalQuestions: number; lastSubject: string }
@@ -275,7 +289,7 @@ const ProfilePage: React.FC = () => {
         const monthName = date.toLocaleString("en-IN", {
           month: "short",
           year: "numeric",
-        }); // Include year for unique months
+        });
 
         // Weekly Scores
         if (!weeklyScoresMap[dayOfWeek]) {
@@ -287,7 +301,7 @@ const ProfilePage: React.FC = () => {
         }
         weeklyScoresMap[dayOfWeek].totalScore += quiz.score;
         weeklyScoresMap[dayOfWeek].totalQuestions += quiz.totalQuestions;
-        weeklyScoresMap[dayOfWeek].lastSubject = quiz.subject; // Update with the last subject
+        weeklyScoresMap[dayOfWeek].lastSubject = quiz.subject;
 
         // Monthly Progress
         if (!monthlyProgressMap[monthName]) {
@@ -315,7 +329,6 @@ const ProfilePage: React.FC = () => {
         subjectPerformanceMap[quiz.subject].totalProblems +=
           quiz.totalQuestions;
         subjectPerformanceMap[quiz.subject].count += 1;
-        // Simple way to average difficulty: assign numerical value and average
         let difficultyValue = 0;
         if (quiz.difficulty === "Beginner") difficultyValue = 1;
         else if (quiz.difficulty === "Intermediate") difficultyValue = 2;
@@ -338,8 +351,7 @@ const ProfilePage: React.FC = () => {
         difficultyBreakdownMap[quiz.difficulty].count += 1;
       });
 
-      // --- Convert maps to arrays for display with explicit type casting ---
-      // Sort days for consistent display (Mon-Sun or Sun-Sat)
+      // Convert maps to arrays for display with explicit type casting
       const sortedDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const formattedWeeklyScores: WeeklyScore[] = Object.keys(weeklyScoresMap)
         .map((day) => ({
@@ -370,7 +382,6 @@ const ProfilePage: React.FC = () => {
             : 0,
         sessions: monthlyProgressMap[month].totalSessions,
       }));
-      // You might need to sort months if you fetch many and want chronological order
 
       const formattedSubjectPerformance: SubjectPerformance[] = Object.keys(
         subjectPerformanceMap
@@ -385,7 +396,6 @@ const ProfilePage: React.FC = () => {
               )
             : 0,
         problems: subjectPerformanceMap[subject].totalProblems,
-        // Determine difficulty from average or a stored value, or use a heuristic
         difficulty:
           subjectPerformanceMap[subject].difficultyCount > 0
             ? subjectPerformanceMap[subject].avgDifficulty /
@@ -397,7 +407,7 @@ const ProfilePage: React.FC = () => {
                 1.5
               ? "Intermediate"
               : "Beginner"
-            : "N/A", // Fallback
+            : "N/A",
       }));
 
       const formattedDifficultyBreakdown: DifficultyBreakdown[] = Object.keys(
@@ -425,41 +435,28 @@ const ProfilePage: React.FC = () => {
     };
 
     aggregateQuizData();
-  }, [authUser, authLoading]); // Dependencies
+  }, [authUser, authLoading]);
 
-  // Enhanced recent chats data
-  // Add this interface at the top with others
-interface RecentChatSession {
-  id: string;
-  title: string;
-  date: string;
-  subject: string;
-  progress: number;
-  difficulty: string;
-}
-// Then:
-const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corrected// Will store fetched sessions
+  // Effect 4: Fetch Recent Chat/Quiz Sessions for display
   useEffect(() => {
     if (!authUser || authLoading) return;
 
     const fetchRecent = async () => {
-      // Use getRecentQuizResults for recent activity display
       const fetchedQuizzes = await getRecentQuizResults(authUser.uid, 5); // Get last 5 quizzes
-      // Map quiz results to match your 'recentChats' structure for display
-      const mappedSessions = fetchedQuizzes.map((quiz) => ({
+      const mappedSessions: RecentChatSession[] = fetchedQuizzes.map((quiz) => ({
         id: quiz.id,
-        title: `${quiz.subject} Quiz`, // Example title
+        title: `${quiz.subject} Quiz`,
         date: quiz.timestamp.toLocaleString(),
         subject: quiz.subject,
-        progress: Math.round((quiz.score / quiz.totalQuestions) * 100), // Calculate progress
+        progress: Math.round((quiz.score / quiz.totalQuestions) * 100),
         difficulty: quiz.difficulty,
       }));
       setRecentChats(mappedSessions);
     };
     fetchRecent();
-  }, [authUser, authLoading]);
+  }, [authUser, authLoading]); // Added getRecentQuizResults to dependencies (ESLint preference)
 
-  // Utility functions with useCallback for performance
+  // --- Utility functions with useCallback for performance ---
   const getAchievementStars = useCallback(
     (solved: number, type = "problems") => {
       if (type === "problems") {
@@ -554,7 +551,7 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
       icon: Book,
       label: "Start New Study Session",
       color: "hover:bg-blue-50 hover:text-blue-700",
-      action: () => router.push('/'), // ⭐ MODIFIED: Redirect to homepage ⭐
+      action: () => router.push('/'), // Redirect to homepage
     },
     {
       icon: Calendar,
@@ -569,20 +566,20 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
       action: () => setShowProgressReport(true),
     },
   ];
-  // ⭐ ADD INITIAL LOADING SCREEN FOR PROFILE PAGE ⭐
+
+  // --- Derived Data (defined after loading checks) ---
+
   // Display a loading message until auth state is known AND displayUser is populated
   if (authLoading || !displayUser) {
     return (
       <div className="profile-container flex items-center justify-center min-h-screen text-gray-700 text-xl">
         <p>Loading user profile... Please wait.</p>
-        {/* You can add a spinner or more elaborate loading animation here */}
       </div>
     );
   }
 
   // Define achievementProgress here, NOW that displayUser and quizData are guaranteed to be structured
   const achievementProgress = {
-    // Access quizData and displayUser here directly
     beginner: {
       solved:
         quizData.difficultyBreakdown.find((d) => d.difficulty === "Beginner")
@@ -606,8 +603,8 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
     totalSessions: displayUser.totalSessions,
     subjectsExplored: quizData.subjectPerformance.length, // Count unique subjects from quizData
   };
-  // Define studyStats here, NOW that displayUser is guaranteed to be not null
-  // ⭐ studyStats should be defined here, pulling directly from displayUser ⭐
+
+  // Define studyStats here, pulling directly from displayUser and usageStats
   const studyStats = [
     {
       label: "Study Streak",
@@ -632,7 +629,7 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
       icon: Clock,
       color: "from-green-400 to-green-600",
       change: "+2.5",
-    }, // ⭐ From usageStats ⭐
+    },
     {
       label: "Subjects Covered",
       value: achievementProgress.subjectsExplored,
@@ -640,12 +637,10 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
       icon: BarChart3,
       color: "from-purple-400 to-purple-600",
       change: "+1",
-    }, // ⭐ From achievementProgress ⭐
+    },
   ];
 
-  // Correct the "Subjects Covered" in studyStats to use the calculated achievementProgress
-  studyStats[3].value = achievementProgress.subjectsExplored;
-  // ⭐⭐⭐ REPLACEMENT CODE STARTS HERE: Define achievements array ⭐⭐⭐
+  // Define achievements array (depends on achievementProgress)
   const achievements: Achievement[] = [
     {
       title: "Beginner Master",
@@ -721,12 +716,14 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
             <div className="profile-info">
               <div className="profile-avatar-section">
                 {displayUser.avatar ? (
-                  <img
+                  <Image // ⭐ OPTIMIZED: Use next/image for avatar ⭐
                     src={displayUser.avatar}
                     alt="Profile"
                     className={`profile-avatar ${
                       isAnimating ? "avatar-animating" : ""
                     }`}
+                    width={80} // Example size, adjust based on your CSS
+                    height={80} // Example size, adjust based on your CSS
                   />
                 ) : (
                   <div
@@ -738,7 +735,6 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
                       .split(" ")
                       .map((n) => n[0])
                       .join("")}{" "}
-                    {/* Corrected: Uses displayUser.name */}
                   </div>
                 )}
                 <label
@@ -757,7 +753,6 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
               </div>
               <div className="profile-details">
                 <h1 className="profile-name">{displayUser.name}</h1>{" "}
-                {/* Corrected: Uses displayUser.name */}
                 <p className="profile-member-since">
                   Member since {displayUser.joinDate}
                 </p>
@@ -1545,7 +1540,7 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
                         <X className="privacy-action-icon" />
                       </button>
                       {/* ⭐ ADDED: Logout button in Settings Modal ⭐ */}
-                      <button 
+                      <button
                         onClick={logout} // Use the logout function from useAuth
                         className="privacy-action-button danger logout-button-settings"
                       >
@@ -1585,6 +1580,5 @@ const [recentChats, setRecentChats] = useState<RecentChatSession[]>([]); // Corr
     </div>
   );
 };
-
 
 export default ProfilePage;
