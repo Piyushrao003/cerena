@@ -13,13 +13,12 @@ import {
   serverTimestamp,
   doc,
   setDoc,
-  // updateDoc, // ⭐ REMOVED: This import is not directly used in the functions below, setDoc({ merge: true }) is used instead. ⭐
   getDoc,
   limit
 } from "firebase/firestore";
 import { v4 as uuidv4 } from 'uuid';
 
-// ⭐ IMPORTANT: Your Firebase Configuration using Environment Variables ⭐
+// IMPORTANT: Your Firebase Configuration using Environment Variables
 // Ensure these environment variables are set in your .env.local file for local development
 // and in Vercel project's Environment Variables for deployment.
 // They must be prefixed with NEXT_PUBLIC_ for Next.js to expose them to client-side code.
@@ -34,15 +33,14 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase App
-// This prevents re-initialization errors during Next.js development (hot reloading)
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-// Get Firebase service instances (Auth and Firestore)
+// Get Firebase service instances
 const auth = getAuth(app);
 const db = getFirestore(app);
 
 // -----------------------------------------------------------------------------
-// ⭐ EXISTING CHAT FUNCTIONS (UNCHANGED) ⭐
+// EXISTING CHAT FUNCTIONS
 // -----------------------------------------------------------------------------
 
 export const createNewChatSession = async (userId: string, firstMessage: string) => {
@@ -51,14 +49,14 @@ export const createNewChatSession = async (userId: string, firstMessage: string)
         return null;
     }
     try {
-        const uniqueCode = uuidv4().split('-')[0]; // Generates a short unique ID part
-        const customChatId = `c_${uniqueCode}`; // Prefix for chat IDs for clarity
-        const chatDocRef = doc(db, "users", userId, "chats", customChatId); // Path: users/{userId}/chats/{chatId}
+        const uniqueCode = uuidv4().split('-')[0];
+        const customChatId = `c_${uniqueCode}`;
+        const chatDocRef = doc(db, "users", userId, "chats", customChatId);
 
         await setDoc(chatDocRef, {
-            title: firstMessage.substring(0, 40) + (firstMessage.length > 40 ? '...' : ''), // Title from first message
-            createdAt: serverTimestamp(), // Firestore-generated timestamp
-            userId: userId // Store userId for security rules verification
+            title: firstMessage.substring(0, 40) + (firstMessage.length > 40 ? '...' : ''),
+            createdAt: serverTimestamp(),
+            userId: userId
         });
 
         console.log(`New chat session created for user ${userId} with ID: ${customChatId}`);
@@ -75,10 +73,10 @@ export const saveChatMessage = async (userId: string, chatId: string, message: {
       return;
   }
   try {
-    const messagesCollectionRef = collection(db, "users", userId, "chats", chatId, "messages"); // Path: users/{userId}/chats/{chatId}/messages
+    const messagesCollectionRef = collection(db, "users", userId, "chats", chatId, "messages");
     await addDoc(messagesCollectionRef, {
-      ...message, // Spreads sender and content
-      timestamp: serverTimestamp() // Firestore-generated timestamp
+      ...message,
+      timestamp: serverTimestamp()
     });
     console.log(`Message saved to chat ${chatId} for user ${userId}.`);
   } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
@@ -93,8 +91,8 @@ export const getChatHistory = async (userId: string, chatId: string) => {
   }
   try {
     const messagesCollectionRef = collection(db, "users", userId, "chats", chatId, "messages");
-    const q = query(messagesCollectionRef, orderBy("timestamp", "asc")); // Order messages chronologically
-    const querySnapshot = await getDocs(q); // Fetch all messages
+    const q = query(messagesCollectionRef, orderBy("timestamp", "asc"));
+    const querySnapshot = await getDocs(q);
 
     return querySnapshot.docs.map(doc => {
       const data = doc.data();
@@ -102,12 +100,12 @@ export const getChatHistory = async (userId: string, chatId: string) => {
         id: doc.id,
         sender: data.sender,
         content: data.content,
-        timestamp: (data.timestamp as Timestamp)?.toDate() || new Date() // Convert Firestore Timestamp to JS Date
+        timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
       };
     });
   } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
     console.error("Error getting chat history: ", error);
-    return []; // Return empty array on error
+    return [];
   }
 };
 
@@ -117,23 +115,22 @@ export const getChatSessions = async (userId: string) => {
       return [];
   }
   try {
-    const chatsCollectionRef = collection(db, "users", userId, "chats"); // Path: users/{userId}/chats
-    const q = query(chatsCollectionRef, orderBy("createdAt", "desc"), limit(25)); // Get up to 25 most recent chats
+    const chatsCollectionRef = collection(db, "users", userId, "chats");
+    const q = query(chatsCollectionRef, orderBy("createdAt", "desc"), limit(25));
     const querySnapshot = await getDocs(q);
 
     return querySnapshot.docs.map(doc => ({
       id: doc.id,
-      title: doc.data().title || 'Untitled Chat', // Use existing title or default
+      title: doc.data().title || 'Untitled Chat',
     }));
   } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
     console.error("Error getting chat sessions:", error);
-    return []; // Return empty array on error
+    return [];
   }
 };
 
 // -----------------------------------------------------------------------------
-// ⭐ NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT ⭐
-// (These were previously added and remain unchanged, now fully integrated)
+// NEW FUNCTIONS FOR PROFILE DATA MANAGEMENT
 // -----------------------------------------------------------------------------
 
 /**
@@ -146,8 +143,8 @@ export const updateUserProfile = async (userId: string, data: {
     studyStreak?: number;
     totalSessions?: number;
     favoriteSubject?: string;
-    lastActive?: Timestamp; // Or FieldValue.serverTimestamp() from firebase/firestore
-    settings?: Record<string, any>; // For user settings object
+    lastActive?: Timestamp;
+    settings?: Record<string, any>;
     [key: string]: any; // Allows for flexible updates of other properties
 }) => {
     if (!userId || !data) {
@@ -156,7 +153,6 @@ export const updateUserProfile = async (userId: string, data: {
     }
     try {
         const userDocRef = doc(db, "users", userId);
-        // setDoc with { merge: true } updates fields without overwriting the entire document
         await setDoc(userDocRef, data, { merge: true });
         console.log(`User profile for ${userId} updated successfully.`);
     } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
@@ -175,7 +171,7 @@ export const saveQuizResult = async (userId: string, quizResult: {
     subject: string;
     difficulty: string;
     timeTakenSeconds: number;
-    timestamp?: Timestamp; // Will default to serverTimestamp if not provided
+    timestamp?: Timestamp;
 }) => {
     if (!userId || !quizResult) {
         console.warn("Attempted to save quiz result with missing userId or quizResult data.");
@@ -185,7 +181,7 @@ export const saveQuizResult = async (userId: string, quizResult: {
         const quizResultsCollectionRef = collection(db, "users", userId, "quizResults");
         const docRef = await addDoc(quizResultsCollectionRef, {
             ...quizResult,
-            timestamp: serverTimestamp(), // Ensure consistent server-generated timestamp
+            timestamp: serverTimestamp(),
         });
         console.log(`Quiz result for ${userId} saved with ID: ${docRef.id}`);
         return docRef.id;
@@ -219,7 +215,7 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
                 subject: data.subject,
                 difficulty: data.difficulty,
                 timeTakenSeconds: data.timeTakenSeconds,
-                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date() // Convert Firestore Timestamp to JS Date
+                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
             };
         });
     } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
@@ -239,7 +235,7 @@ export const getUsageSummary = async (userId: string) => {
         return null;
     }
     try {
-        const usageDocRef = doc(db, "users", userId, "usageSummary"); // Path to the summary document
+        const usageDocRef = doc(db, "users", userId, "usageSummary");
         const docSnap = await getDoc(usageDocRef);
 
         if (docSnap.exists()) {
@@ -247,7 +243,7 @@ export const getUsageSummary = async (userId: string) => {
                 todayUsedMinutes?: number;
                 weekUsedMinutes?: number;
                 monthUsedMinutes?: number;
-                [key: string]: any; // Allow other usage properties
+                [key: string]: any;
             };
         } else {
             return null; // Document does not exist yet
@@ -268,7 +264,7 @@ export const updateUsageSummary = async (userId: string, data: {
     todayUsedMinutes?: number;
     weekUsedMinutes?: number;
     monthUsedMinutes?: number;
-    [key: string]: any; // Allow for flexible updates
+    [key: string]: any;
 }) => {
     if (!userId || !data) {
         console.warn("Attempted to update usage summary with missing userId or data.");
@@ -276,12 +272,11 @@ export const updateUsageSummary = async (userId: string, data: {
     }
     try {
         const usageDocRef = doc(db, "users", userId, "usageSummary");
-        await setDoc(usageDocRef, data, { merge: true }); // Use merge: true to update specific fields
+        await setDoc(usageDocRef, data, { merge: true });
         console.log(`Usage summary for ${userId} updated successfully.`);
     } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
         console.error("Error updating usage summary:", error);
     }
 };
 
-// Export Firebase app, auth, and db instances
 export { app, auth, db };
