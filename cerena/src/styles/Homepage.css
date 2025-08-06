@@ -93,6 +93,7 @@ html, body, #__next {
   transform: translateY(-1px);
 }
 
+/* Avatar inside the button */
 .profile-avatar-homepage {
   width: 2rem;
   height: 2rem;
@@ -123,6 +124,7 @@ html, body, #__next {
   max-width: 100px; /* Limit width */
 }
 
+/* Chevron icon */
 .chevron-icon-homepage {
   width: 1rem;
   height: 1rem;
@@ -133,6 +135,7 @@ html, body, #__next {
   transform: rotate(180deg);
 }
 
+/* Dropdown menu */
 .dropdown-menu-homepage {
   position: absolute;
   top: calc(100% + 0.5rem); /* Position below the button with a small gap */
@@ -475,12 +478,6 @@ html, body, #__next {
 .icon {
   width: 2rem;
   height: 2rem;
-}
-
-.subject-title {
-  font-size: 1.25rem;
-  font-weight: bold;
-  color: #2d3748;
 }
 
 /* Colors for subject cards */
