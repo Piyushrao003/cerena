@@ -1,202 +1,173 @@
 // src/app/(auth)/login/page.tsx
-"use client";
+'use client';
 
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@/context/AuthContext";
-import "@/styles/auth.css";
+import React, { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import Link from 'next/link';
+import { User, Mail, Lock, LogIn, UserPlus, Google } from 'lucide-react'; // Assuming these are all used
 
-const LoginPage = () => {
-  const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [error, setError] = useState("");
+const LoginPage: React.FC = () => {
+  const [isLoginView, setIsLoginView] = useState(true); // true for login, false for signup
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState(''); // For signup
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const auth = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, user } = useAuth(); // Destructure user for immediate check
 
-  const handleAuthAction = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!auth) return;
+  // Determine redirect path (e.g., from quiz or chat page)
+  const redirectPath = searchParams.get('redirect');
+
+  // Handle successful authentication action
+  const handleAuthAction = useCallback(async (authPromise: Promise<any>) => {
     setLoading(true);
-    setError("");
-    let result;
-    if (isLogin) {
-      result = await auth.signInWithEmail(email, password);
+    setError(null);
+    try {
+      const result = await authPromise;
+      if (result.error) {
+        setError(result.error.message || "An authentication error occurred.");
+      } else if (result.user) {
+        // AuthContext useEffect already handles redirection after login.
+        // This component just needs to know login was successful.
+        console.log("Authentication successful, AuthContext will redirect.");
+      }
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred.");
+    } finally {
+      setLoading(false);
+    }
+  }, []); // Empty dependency array because handleAuthAction only uses setters and async results
+
+  // Effect to clear error message when switching between login/signup views
+  useEffect(() => {
+    setError(null);
+  }, [isLoginView]);
+
+  // Effect to redirect if user is already logged in and on the login page
+  // This is redundant with AuthContext's redirection but can act as an immediate safeguard.
+  useEffect(() => {
+    if (user && router && searchParams && pathname === '/login') {
+      const redirect = searchParams.get('redirect');
+      router.push(redirect || '/'); // Redirect to previous page or homepage
+    }
+  }, [user, router, searchParams, pathname]); // Added pathname to dependencies
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoginView) {
+      // Login
+      await handleAuthAction(signInWithEmail(email, password));
     } else {
-      result = await auth.signUpWithEmail(email, password, displayName);
+      // Signup
+      if (!displayName.trim()) {
+        setError("Display name is required for signup.");
+        return;
+      }
+      await handleAuthAction(signUpWithEmail(email, password, displayName));
     }
-    if (result?.error) {
-      setError(result.error.message.replace("Firebase: ", ""));
-    }
-    setLoading(false);
   };
 
   const handleGoogleSignIn = async () => {
-    if (!auth) return;
-    setLoading(true);
-    setError("");
-    const result = await auth.signInWithGoogle();
-    if (result?.error) {
-      setError(result.error.message.replace("Firebase: ", ""));
-      setLoading(false);
-    }
+    await handleAuthAction(signInWithGoogle());
   };
 
-  useEffect(() => {
-    const handleEnter = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        handleAuthAction(e as unknown as React.FormEvent);
-      }
-    };
-    window.addEventListener("keydown", handleEnter);
-    return () => window.removeEventListener("keydown", handleEnter);
-  }, [email, password, displayName]);
-
   return (
-    <div className="login-container">
-      <div className="login-box">
-        <div className="mb-8 text-center">
-          <div className="w-14 h-14 bg-blue-600 rounded-2xl mb-6 mx-auto flex items-center justify-center">
-            <svg
-              width="28"
-              height="28"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="text-white"
-            >
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </svg>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900">
-            {isLogin ? "Welcome Back" : "Create an Account"}
-          </h1>
-          <p className="text-md text-gray-600 mt-2">
-            {isLogin ? "Sign in to access Cerena" : "Join us to start learning"}
-          </p>
-        </div>
+    <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+      <div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+        <h2 className="text-2xl font-bold text-center mb-6 text-gray-800">
+          {isLoginView ? 'Login to Cerena' : 'Sign Up for Cerena'}
+        </h2>
 
-        <form onSubmit={handleAuthAction} className="space-y-5">
-          {!isLogin && (
-            <div className="form-group">
-              <label htmlFor="displayName" className="form-label">
-                Display Name
-              </label>
+        {error && <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">{error}</div>}
+
+        <form onSubmit={handleSubmit}>
+          {!isLoginView && (
+            <div className="mb-4">
+              <label htmlFor="displayName" className="block text-gray-700 text-sm font-bold mb-2">Display Name</label>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+                <input
+                  type="text"
+                  id="displayName"
+                  className="shadow appearance-none border rounded w-full py-2 px-3 pl-10 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                  placeholder="Your Name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  required={!isLoginView}
+                />
+              </div>
+            </div>
+          )}
+          <div className="mb-4">
+            <label htmlFor="email" className="block text-gray-700 text-sm font-bold mb-2">Email</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               <input
-                type="text"
-                id="displayName"
-                placeholder=" "
-                className="form-input"
+                type="email"
+                id="email"
+                className="shadow appearance-none border rounded w-full py-2 px-3 pl-10 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                placeholder="email@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
               />
             </div>
-          )}
-          <div className="form-group">
-            <label htmlFor="email" className="form-label">
-              Email address
-            </label>
-            <input
-              type="email"
-              id="email"
-              placeholder=" "
-              className="form-input"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
           </div>
-          <div className="form-group">
-            <label htmlFor="password" className="form-label">
-              Password
-            </label>
-            <input
-              type="password"
-              id="password"
-              placeholder=" "
-              className="form-input"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          {isLogin && (
-            <div className="forgot-link">
-              <a href="#" className="hover:underline">
-                Forgot password?
-              </a>
+          <div className="mb-6">
+            <label htmlFor="password" className="block text-gray-700 text-sm font-bold mb-2">Password</label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+              <input
+                type="password"
+                id="password"
+                className="shadow appearance-none border rounded w-full py-2 px-3 pl-10 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                placeholder="********"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
             </div>
-          )}
-
-          {error && <p className="text-sm text-red-500 text-center">{error}</p>}
-          {!error && !loading && (
-            <p className="text-sm text-green-600 text-center">
-              Ready to proceed
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="btn-primary w-full"
-            disabled={loading}
-          >
-            {loading ? "Processing..." : isLogin ? "Sign In" : "Create Account"}
-          </button>
+          </div>
+          <div className="flex items-center justify-between mb-4">
+            <button
+              type="submit"
+              className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full flex items-center justify-center gap-2"
+              disabled={loading}
+            >
+              {loading ? (
+                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+              ) : (
+                <>
+                  {isLoginView ? <LogIn size={20} /> : <UserPlus size={20} />}
+                  {isLoginView ? 'Login' : 'Sign Up'}
+                </>
+              )}
+            </button>
+          </div>
         </form>
 
-        <div className="relative py-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-200"></div>
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-4 bg-white text-gray-500 font-medium">Or</span>
-          </div>
-        </div>
+        <div className="text-center text-sm text-gray-600 mb-4">- OR -</div>
 
-        <div className="center-align">
+        <button
+          onClick={handleGoogleSignIn}
+          className="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full flex items-center justify-center gap-2 mb-4"
+          disabled={loading}
+        >
+          <Google size={20} />
+          {isLoginView ? 'Login with Google' : 'Sign Up with Google'}
+        </button>
+
+        <div className="text-center">
           <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            className="btn-secondary google-btn-small"
-            disabled={loading}
+            onClick={() => setIsLoginView(!isLoginView)}
+            className="text-blue-500 hover:text-blue-800 text-sm"
           >
-            <svg width="20" height="17" viewBox="0 0 30 22" fill="none">
-              <path
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                fill="#4285F4"
-              />
-              <path
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                fill="#34A853"
-              />
-              <path
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                fill="#FBBC05"
-              />
-              <path
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                fill="#EA4335"
-              />
-            </svg>
-            Continue with Google
+            {isLoginView ? 'Need an account? Sign Up' : 'Already have an account? Login'}
           </button>
-        </div>
-
-        <div className="mt-6 text-center">
-          <p className="text-gray-600 text-sm">
-            {isLogin ? "Don't have an account?" : "Already have an account?"}
-            <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-blue-600 font-semibold hover:text-blue-700 transition-colors ml-1"
-            >
-              {isLogin ? "Sign Up" : "Sign In"}
-            </button>
-          </p>
         </div>
       </div>
     </div>
