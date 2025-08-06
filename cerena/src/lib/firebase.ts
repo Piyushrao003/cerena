@@ -61,7 +61,7 @@ export const createNewChatSession = async (userId: string, firstMessage: string)
 
         console.log(`New chat session created for user ${userId} with ID: ${customChatId}`);
         return customChatId;
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error creating new chat session:", error);
         return null;
     }
@@ -79,7 +79,7 @@ export const saveChatMessage = async (userId: string, chatId: string, message: {
       timestamp: serverTimestamp()
     });
     console.log(`Message saved to chat ${chatId} for user ${userId}.`);
-  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
     console.error("Error saving chat message: ", error);
   }
 };
@@ -103,7 +103,7 @@ export const getChatHistory = async (userId: string, chatId: string) => {
         timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
       };
     });
-  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
     console.error("Error getting chat history: ", error);
     return [];
   }
@@ -123,7 +123,7 @@ export const getChatSessions = async (userId: string) => {
       id: doc.id,
       title: doc.data().title || 'Untitled Chat',
     }));
-  } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+  } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
     console.error("Error getting chat sessions:", error);
     return [];
   }
@@ -143,8 +143,8 @@ export const updateUserProfile = async (userId: string, data: {
     studyStreak?: number;
     totalSessions?: number;
     favoriteSubject?: string;
-    lastActive?: Timestamp;
-    settings?: Record<string, any>;
+    lastActive?: Timestamp; // Or FieldValue.serverTimestamp() from firebase/firestore
+    settings?: Record<string, any>; // For user settings object
     [key: string]: any; // Allows for flexible updates of other properties
 }) => {
     if (!userId || !data) {
@@ -155,7 +155,7 @@ export const updateUserProfile = async (userId: string, data: {
         const userDocRef = doc(db, "users", userId);
         await setDoc(userDocRef, data, { merge: true });
         console.log(`User profile for ${userId} updated successfully.`);
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error updating user profile:", error);
     }
 };
@@ -185,7 +185,7 @@ export const saveQuizResult = async (userId: string, quizResult: {
         });
         console.log(`Quiz result for ${userId} saved with ID: ${docRef.id}`);
         return docRef.id;
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error saving quiz result:", error);
         return null;
     }
@@ -218,7 +218,7 @@ export const getRecentQuizResults = async (userId: string, limitCount: number = 
                 timestamp: (data.timestamp as Timestamp)?.toDate() || new Date()
             };
         });
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error getting recent quiz results:", error);
         return [];
     }
@@ -248,7 +248,7 @@ export const getUsageSummary = async (userId: string) => {
         } else {
             return null; // Document does not exist yet
         }
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error fetching usage summary:", error);
         return null;
     }
@@ -274,7 +274,7 @@ export const updateUsageSummary = async (userId: string, data: {
         const usageDocRef = doc(db, "users", userId, "usageSummary");
         await setDoc(usageDocRef, data, { merge: true });
         console.log(`Usage summary for ${userId} updated successfully.`);
-    } catch (error: Error) { // ⭐ MODIFIED: Specify error type ⭐
+    } catch (error: Error) { // ⭐ FIX: Explicitly type error as 'Error' ⭐
         console.error("Error updating usage summary:", error);
     }
 };
